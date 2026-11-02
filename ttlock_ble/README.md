@@ -37,17 +37,24 @@ ttlock_ble/
 
 ## Шаг 1: Установка кастомного компонента
 
-Скопируй папку `custom_component/` как `ttlock_ble_passcode` в директорию `custom_components/` Home Assistant:
+Скопируй папку `custom_component/` **из этого репозитория** в директорию
+`/config/custom_components/ttlock_ble_passcode/` на сервере Home Assistant:
 
 ```bash
-# Пример пути для Home Assistant OS / Supervised:
-cp -r /config/custom_components/ttlock_ble_passcode/ custom_component/
-
-# Или вручную скопируй три файла в:
-# /config/custom_components/ttlock_ble_passcode/__init__.py
-# /config/custom_components/ttlock_ble_passcode/manifest.json
-# /config/custom_components/ttlock_ble_passcode/services.yaml
+# Из корня репозитория (на машине с репозиторием):
+cp -r ttlock_ble/custom_component/ /config/custom_components/ttlock_ble_passcode/
 ```
+
+Или вручную создай папку `/config/custom_components/ttlock_ble_passcode/`
+и скопируй в неё три файла:
+```
+/config/custom_components/ttlock_ble_passcode/__init__.py
+/config/custom_components/ttlock_ble_passcode/manifest.json
+/config/custom_components/ttlock_ble_passcode/services.yaml
+```
+
+> ⚠️ Это **только кастомный Python-компонент** (не YAML-скрипты).
+> YAML-скрипты копируются отдельно — см. Шаг 2.
 
 ### Добавить в `configuration.yaml`:
 
@@ -57,9 +64,30 @@ ttlock_ble_passcode:
 
 Перезапусти Home Assistant.
 
-## Шаг 2: Добавление скриптов в HA
+## Шаг 2: Копирование YAML-скриптов на HA и их подключение
 
-Добавь в файл `scripts.yaml`:
+> ℹ️ YAML-скрипты (`ble_script.yaml` и др.) — это **отдельные файлы** от кастомного
+> компонента. Они идут не в `custom_components/`, а в папку `/config/ttlock_ble/`.
+
+### 2а. Скопируй YAML-файлы скриптов и карточек на HA:
+
+```bash
+# Создать папку на HA и скопировать скрипты:
+cp -r ttlock_ble/ /config/ttlock_ble/
+```
+
+В итоге на HA должна появиться структура:
+```
+/config/ttlock_ble/
+├── ble_script.yaml
+├── ble_list_script.yaml
+├── ble_delete_script.yaml
+├── ble_card.yaml
+├── ble_passcodes_card.yaml
+└── ble_delete_card.yaml
+```
+
+### 2б. Добавь включения в `/config/scripts.yaml`:
 
 ```yaml
 sozdat_pin_kod_ttlock_ble:
@@ -72,7 +100,7 @@ ttlock_ble_udalit_istekshie_pin_kody:
   !include ttlock_ble/ble_delete_script.yaml
 ```
 
-Затем перезагрузи скрипты: **Инструменты разработчика → YAML → Перезагрузить скрипты**.
+Перезагрузи скрипты: **Инструменты разработчика → YAML → Перезагрузить скрипты**.
 
 ## Шаг 3: Добавление карточек дашборда
 
