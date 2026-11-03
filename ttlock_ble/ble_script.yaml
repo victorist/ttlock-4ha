@@ -1,5 +1,5 @@
 alias: "Создать PIN-код TTLock BLE"
-description: "Создание PIN-кода через BLE с проверкой доступности замков и верификацией через get_passcodes (локальное BLE, без облака)"
+description: "Создание PIN-кода через BLE. Замок автоматически 'пробуждается' запросом get_passcodes перед записью кода. Облако не используется."
 
 fields:
   lock_entity:
@@ -43,7 +43,7 @@ fields:
 
 sequence:
   # ==========================================================
-  # 1. ИНИЦИАЛИЗАЦИЯ, ПРИВЕДЕНИЕ ДАТ И ОПРЕДЕЛЕНИЕ ENTITY_ID
+  # 1. ИНИЦИАЛИЗАЦИЯ И ПРИВЕДЕНИЕ ДАТ
   # ==========================================================
   - variables:
       selected_name: >-
@@ -75,7 +75,7 @@ sequence:
           {{ s }}
         {% endif %}
 
-      # Автоопределение сущностей подъездов и калитки (BLE-версия)
+      # Автоопределение сущностей подъездов и калитки
       entity_p1: >-
         {% if states('lock.b14_podezd_1') not in ['unknown'] %}
           lock.b14_podezd_1
@@ -103,8 +103,9 @@ sequence:
           lock.borisenko_14_kalitka
         {% endif %}
 
-      # Предварительная проверка доступности основного замка
-      main_is_online: "{{ states(lock_entity) not in ['unavailable', 'unknown'] }}"
+      # Замок пропускаем только если он явно недоступен (unavailable).
+      # Состояние 'unknown' означает что замок спит — попробуем пробудить через BLE.
+      main_skip: "{{ states(lock_entity) in ['unavailable'] }}"
 
   # ==========================================================
   # 2. СТАРТОВОЕ СООБЩЕНИЕ
@@ -123,19 +124,32 @@ sequence:
             content: |
               ### 🔐 Создание PIN-кода (BLE)
 
-              **Основной замок:** {{ selected_name }}
+              **Замок:** {{ selected_name }}
               **PIN:** `{{ target_pin }}`
               **Имя:** {{ passcode_name }}
 
-              📡 Локально через BLE — без облака...
+              📡 Пробуждение замка через BLE...
 
   # ==========================================================
-  # 3. ОСНОВНОЙ ЗАМОК: ПРОВЕРКА, СОЗДАНИЕ И ВЕРИФИКАЦИЯ
+  # 3. ОСНОВНОЙ ЗАМОК: ПРОБУЖДЕНИЕ → ЗАПИСЬ → ВЕРИФИКАЦИЯ
   # ==========================================================
   - if:
       - condition: template
-        value_template: "{{ main_is_online }}"
+        value_template: "{{ not main_skip }}"
     then:
+      # ШАГ 3а: Пробуждение — инициируем BLE-сессию запросом get_passcodes.
+      # Если замок спал (state=unknown), эта команда открывает GATT-соединение.
+      - action: ttlock_ble_passcode.get_passcodes
+        continue_on_error: true
+        target:
+          entity_id: "{{ lock_entity }}"
+        response_variable: wake_resp_main
+
+      # ШАГ 3б: Пауза для стабилизации GATT-сессии
+      - delay:
+          seconds: 2
+
+      # ШАГ 3в: Запись PIN-кода
       - action: ttlock_ble_passcode.add_passcode
         continue_on_error: true
         target:
@@ -146,15 +160,17 @@ sequence:
           start_time: "{{ formatted_start_time }}"
           end_time: "{{ formatted_end_time }}"
 
-      # BLE быстрее облака: достаточно 3 секунды
+      # ШАГ 3г: Пауза для обработки команды замком
       - delay:
           seconds: 3
 
+      # ШАГ 3д: Верификация — читаем коды и ищем только что созданный
       - action: ttlock_ble_passcode.get_passcodes
         continue_on_error: true
         target:
           entity_id: "{{ lock_entity }}"
         response_variable: resp_main
+
     else:
       - if:
           - condition: template
@@ -163,27 +179,27 @@ sequence:
           - action: browser_mod.popup
             data:
               browser_id: "{{ browser_id }}"
-              title: "⚠️ TTLock — замок недоступен"
+              title: "⚠️ Замок недоступен"
               adaptive: true
               content:
                 type: markdown
                 content: |
                   ### ⚠️ {{ selected_name }}
 
-                  Основной замок находится **офлайн** (нет BLE-соединения через ESP32 Proxy).
-                  PIN-код создать невозможно.
+                  Замок имеет статус **unavailable** — нет BLE-соединения через ESP32 Proxy.
+                  PIN-код создать невозможно. Проверьте ESP32 BLE Proxy.
 
                   ⏳ Переходим к связанным замкам...
 
   # Расчёт статуса основного замка
   - variables:
       main_status: >-
-        {% if not main_is_online %}
+        {% if main_skip %}
           ⚠️ Замок недоступен
         {% else %}
           {% set ns = namespace(ok=false) %}
-          {% if resp_main is defined and resp_main %}
-            {% set codes = resp_main.get('passcodes', []) if resp_main is mapping else [] %}
+          {% if resp_main is defined and resp_main is mapping %}
+            {% set codes = resp_main.get('passcodes', []) %}
             {% for item in codes %}
               {% if item is mapping %}
                 {% if item.get('passcode') | string == (target_pin | string)
@@ -200,7 +216,7 @@ sequence:
         {% endif %}
 
   # ==========================================================
-  # 4. ВЕТКА 1: ДЛЯ Б14 1xx (ПОДЪЕЗД 1)
+  # 4. ВЕТКА 1: Б14 1xx → ПОДЪЕЗД 1
   # ==========================================================
   - if:
       - condition: template
@@ -225,16 +241,16 @@ sequence:
                   ⏳ Следующий замок: **Подъезд 1**
                   Ожидание **10 секунд** (BLE)...
 
-      # BLE: 10 секунд вместо 20 (нет задержки облака)
       - delay:
           seconds: 10
 
+      # Пробуждение + запись для Подъезда 1
       - variables:
-          p1_is_online: "{{ states(entity_p1) not in ['unavailable', 'unknown'] }}"
+          p1_skip: "{{ states(entity_p1) in ['unavailable'] }}"
 
       - if:
           - condition: template
-            value_template: "{{ p1_is_online }}"
+            value_template: "{{ not p1_skip }}"
         then:
           - if:
               - condition: template
@@ -250,7 +266,16 @@ sequence:
                     content: |
                       ### 🚪 Подъезд 1
                       **PIN:** `{{ target_pin }}`
-                      📡 Создаём через BLE...
+                      📡 Пробуждение через BLE...
+
+          - action: ttlock_ble_passcode.get_passcodes
+            continue_on_error: true
+            target:
+              entity_id: "{{ entity_p1 }}"
+            response_variable: wake_resp_p1
+
+          - delay:
+              seconds: 2
 
           - action: ttlock_ble_passcode.add_passcode
             continue_on_error: true
@@ -273,12 +298,12 @@ sequence:
 
       - variables:
           p1_status: >-
-            {% if not p1_is_online %}
+            {% if p1_skip %}
               ⚠️ Замок недоступен
             {% else %}
               {% set ns = namespace(ok=false) %}
-              {% if resp_p1 is defined and resp_p1 %}
-                {% set codes = resp_p1.get('passcodes', []) if resp_p1 is mapping else [] %}
+              {% if resp_p1 is defined and resp_p1 is mapping %}
+                {% set codes = resp_p1.get('passcodes', []) %}
                 {% for item in codes %}
                   {% if item is mapping %}
                     {% if item.get('passcode') | string == (target_pin | string)
@@ -325,7 +350,7 @@ sequence:
                   * **Подъезд 1:** {{ p1_status }}
 
   # ==========================================================
-  # 5. ВЕТКА 2: ДЛЯ Б14 2xx (ПОДЪЕЗД 2 И КАЛИТКА)
+  # 5. ВЕТКА 2: Б14 2xx → ПОДЪЕЗД 2 + КАЛИТКА
   # ==========================================================
   - if:
       - condition: template
@@ -355,11 +380,11 @@ sequence:
 
       # --- ПОДЪЕЗД 2 ---
       - variables:
-          p2_is_online: "{{ states(entity_p2) not in ['unavailable', 'unknown'] }}"
+          p2_skip: "{{ states(entity_p2) in ['unavailable'] }}"
 
       - if:
           - condition: template
-            value_template: "{{ p2_is_online }}"
+            value_template: "{{ not p2_skip }}"
         then:
           - if:
               - condition: template
@@ -375,7 +400,16 @@ sequence:
                     content: |
                       ### 🚪 Подъезд 2
                       **PIN:** `{{ target_pin }}`
-                      📡 Создаём через BLE...
+                      📡 Пробуждение через BLE...
+
+          - action: ttlock_ble_passcode.get_passcodes
+            continue_on_error: true
+            target:
+              entity_id: "{{ entity_p2 }}"
+            response_variable: wake_resp_p2
+
+          - delay:
+              seconds: 2
 
           - action: ttlock_ble_passcode.add_passcode
             continue_on_error: true
@@ -398,12 +432,12 @@ sequence:
 
       - variables:
           p2_status: >-
-            {% if not p2_is_online %}
+            {% if p2_skip %}
               ⚠️ Замок недоступен
             {% else %}
               {% set ns = namespace(ok=false) %}
-              {% if resp_p2 is defined and resp_p2 %}
-                {% set codes = resp_p2.get('passcodes', []) if resp_p2 is mapping else [] %}
+              {% if resp_p2 is defined and resp_p2 is mapping %}
+                {% set codes = resp_p2.get('passcodes', []) %}
                 {% for item in codes %}
                   {% if item is mapping %}
                     {% if item.get('passcode') | string == (target_pin | string)
@@ -444,11 +478,11 @@ sequence:
 
       # --- КАЛИТКА ---
       - variables:
-          kalitka_is_online: "{{ states(entity_kalitka) not in ['unavailable', 'unknown'] }}"
+          kalitka_skip: "{{ states(entity_kalitka) in ['unavailable'] }}"
 
       - if:
           - condition: template
-            value_template: "{{ kalitka_is_online }}"
+            value_template: "{{ not kalitka_skip }}"
         then:
           - if:
               - condition: template
@@ -464,7 +498,16 @@ sequence:
                     content: |
                       ### 🚧 Калитка
                       **PIN:** `{{ target_pin }}`
-                      📡 Создаём через BLE...
+                      📡 Пробуждение через BLE...
+
+          - action: ttlock_ble_passcode.get_passcodes
+            continue_on_error: true
+            target:
+              entity_id: "{{ entity_kalitka }}"
+            response_variable: wake_resp_kalitka
+
+          - delay:
+              seconds: 2
 
           - action: ttlock_ble_passcode.add_passcode
             continue_on_error: true
@@ -487,12 +530,12 @@ sequence:
 
       - variables:
           kalitka_status: >-
-            {% if not kalitka_is_online %}
+            {% if kalitka_skip %}
               ⚠️ Замок недоступен
             {% else %}
               {% set ns = namespace(ok=false) %}
-              {% if resp_kalitka is defined and resp_kalitka %}
-                {% set codes = resp_kalitka.get('passcodes', []) if resp_kalitka is mapping else [] %}
+              {% if resp_kalitka is defined and resp_kalitka is mapping %}
+                {% set codes = resp_kalitka.get('passcodes', []) %}
                 {% for item in codes %}
                   {% if item is mapping %}
                     {% if item.get('passcode') | string == (target_pin | string)
@@ -508,7 +551,6 @@ sequence:
               {{ '✅ Подтверждён' if ns.ok else '❌ Не создан' }}
             {% endif %}
 
-      # Финальный отчёт для 2xx
       - action: persistent_notification.create
         data:
           notification_id: "ttlock_ble_pin_result"
@@ -542,7 +584,7 @@ sequence:
                   * **Калитка:** {{ kalitka_status }}
 
   # ==========================================================
-  # 6. ВЕТКА 3: ДЛЯ ВСЕХ ОСТАЛЬНЫХ ЗАМКОВ
+  # 6. ВЕТКА 3: все остальные замки
   # ==========================================================
   - if:
       - condition: template

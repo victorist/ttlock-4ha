@@ -22,7 +22,9 @@ sequence:
   - variables:
       selected_name: >-
         {{ state_attr(lock_entity, 'friendly_name') | default(lock_entity) }}
-      lock_is_online: "{{ states(lock_entity) not in ['unavailable', 'unknown'] }}"
+      # 'unknown' означает что замок спит — BLE может его пробудить.
+      # Пропускаем только явно недоступные (unavailable) замки.
+      lock_is_online: "{{ states(lock_entity) not in ['unavailable'] }}"
 
   # 2. ВЕТКА 1: Замок недоступен (Офлайн) -> вывод предупреждения
   - if:
