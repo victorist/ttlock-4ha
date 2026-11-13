@@ -121,10 +121,12 @@ sequence:
         {% else %}
           <p>❌ <b>Нет ответа от замка.</b><br>
           Возможные причины:<br>
+          • Замок спит — TTLock нельзя «разбудить» BLE-запросом: нажмите на клавиатуре замка и повторите<br>
           • ESP32 BLE Proxy вне зоны видимости замка<br>
           • Нет Admin Key для этого замка<br>
           • Таймаут BLE-соединения<br><br>
-          <small style="color:#888">Состояние в HA: <b>{{ states(lock_entity) }}</b></small></p>
+          <small style="color:#888">Состояние в HA: <b>{{ states(lock_entity) }}</b></small><br>
+          <small style="color:#888">Подробности — в логе Home Assistant (запись «get_passcodes: ошибка BLE»).</small></p>
         {% endif %}
 
   # 5. Закрыть предыдущий popup

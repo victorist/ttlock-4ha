@@ -36,6 +36,18 @@ add_passcode:
       example: "2024-12-01 00:00:00"
       selector:
         text:
+    timeout:
+      name: "Таймаут"
+      description: "Ожидание окна BLE-рекламы замка в секундах (10-600). По умолчанию — из конфигурации компонента (90)."
+      required: false
+      example: 90
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 1
+          unit_of_measurement: "с"
+          mode: box
 
 get_passcodes:
   name: "Получить список PIN-кодов"
@@ -47,6 +59,19 @@ get_passcodes:
     entity:
       integration: ttlock_ble
       domain: lock
+  fields:
+    timeout:
+      name: "Таймаут"
+      description: "Ожидание окна BLE-рекламы замка в секундах (10-600). По умолчанию — из конфигурации компонента (90)."
+      required: false
+      example: 90
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 1
+          unit_of_measurement: "с"
+          mode: box
 
 delete_passcode:
   name: "Удалить PIN-код"
@@ -65,3 +90,15 @@ delete_passcode:
       example: "123456"
       selector:
         text:
+    timeout:
+      name: "Таймаут"
+      description: "Ожидание окна BLE-рекламы замка в секундах (10-600). По умолчанию — из конфигурации компонента (90)."
+      required: false
+      example: 90
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 1
+          unit_of_measurement: "с"
+          mode: box

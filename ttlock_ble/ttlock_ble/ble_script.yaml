@@ -17,11 +17,13 @@ fields:
     selector:
       text:
 
+  # ВАЖНО: без selector! Browser Mod передаёт цифровое значение как число (int),
+  # а HA валидирует поля скрипта по selector'ам (text => str) и падает
+  # с "expected str at 'passcode'". Преобразование в строку выполняется
+  # ниже в переменной target_pin: "{{ passcode | string }}".
   passcode:
     name: "PIN-код"
     required: true
-    selector:
-      text:
 
   start_time:
     name: "Начало действия"
@@ -153,11 +155,10 @@ sequence:
         continue_on_error: true
         data:
           entity_id: "{{ lock_entity }}"
-          data:
-            passcode: "{{ target_pin }}"
-            name: "{{ passcode_name }}"
-            start_time: "{{ formatted_start_time }}"
-            end_time: "{{ formatted_end_time }}"
+          passcode: "{{ target_pin }}"
+          name: "{{ passcode_name }}"
+          start_time: "{{ formatted_start_time }}"
+          end_time: "{{ formatted_end_time }}"
 
       # ШАГ 3г: Пауза для обработки команды замком
       - delay:
@@ -280,11 +281,10 @@ sequence:
             continue_on_error: true
             data:
               entity_id: "{{ entity_p1 }}"
-              data:
-                passcode: "{{ target_pin }}"
-                name: "{{ passcode_name }}"
-                start_time: "{{ formatted_start_time }}"
-                end_time: "{{ formatted_end_time }}"
+              passcode: "{{ target_pin }}"
+              name: "{{ passcode_name }}"
+              start_time: "{{ formatted_start_time }}"
+              end_time: "{{ formatted_end_time }}"
 
           - delay:
               seconds: 3
@@ -414,11 +414,10 @@ sequence:
             continue_on_error: true
             data:
               entity_id: "{{ entity_p2 }}"
-              data:
-                passcode: "{{ target_pin }}"
-                name: "{{ passcode_name }}"
-                start_time: "{{ formatted_start_time }}"
-                end_time: "{{ formatted_end_time }}"
+              passcode: "{{ target_pin }}"
+              name: "{{ passcode_name }}"
+              start_time: "{{ formatted_start_time }}"
+              end_time: "{{ formatted_end_time }}"
 
           - delay:
               seconds: 3
@@ -512,11 +511,10 @@ sequence:
             continue_on_error: true
             data:
               entity_id: "{{ entity_kalitka }}"
-              data:
-                passcode: "{{ target_pin }}"
-                name: "{{ passcode_name }}"
-                start_time: "{{ formatted_start_time }}"
-                end_time: "{{ formatted_end_time }}"
+              passcode: "{{ target_pin }}"
+              name: "{{ passcode_name }}"
+              start_time: "{{ formatted_start_time }}"
+              end_time: "{{ formatted_end_time }}"
 
           - delay:
               seconds: 3

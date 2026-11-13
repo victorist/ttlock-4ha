@@ -1,8 +1,8 @@
 # TTLock BLE — локальное управление PIN-кодами
 
-Адаптация проекта для работы через интеграцию **ha-ttlock-ble** (BLE Proxy на ESP32) без использования облака TTLock.
+Адаптация проекта для работы через интеграцию **ttlock-ble** (BLE Proxy на ESP32) без использования облака TTLock.
 
-## Структура файлов
+## Структура файлов проекта
 
 ```
 ttlock_ble/
@@ -17,6 +17,11 @@ ttlock_ble/
     ├── __init__.py             # Основной файл компонента
     ├── manifest.json           # Манифест компонента
     └── services.yaml           # Описание предоставляемых сервисов
+    └── strings.json.           # В современных версиях Home Assistant регистрация сервисов 
+                                # через 'hass.services.async_register' требует наличия файла
+                                # 'strings.json' в папке интеграции для описания полей сервисов. 
+                                # Без него HA может молча игнорировать регистрацию или 
+                                # падать с ошибкой, которая не всегда явно видна в основном логе.
 ```
 
 ## Как это работает
@@ -31,7 +36,7 @@ ttlock_ble/
                                                     (ble_script.yaml и др.)
 ```
 
-1. **`ha-ttlock-ble`** — уже установленная интеграция, управляет lock/unlock через BLE
+1. **`ttlock-ble`** — уже установленная интеграция, управляет lock/unlock через BLE
 2. **`ttlock_ble_passcode`** — кастомный компонент (из папки `custom_component/`), добавляет сервисы для PIN-кодов
 3. **YAML-скрипты** — вызывают сервисы кастомного компонента
 
@@ -67,18 +72,18 @@ ttlock_ble_passcode:
 ## Шаг 2: Копирование YAML-скриптов на HA и их подключение
 
 > ℹ️ YAML-скрипты (`ble_script.yaml` и др.) — это **отдельные файлы** от кастомного
-> компонента. Они идут не в `custom_components/`, а в папку `/config/ttlock_ble_x/`.
+> компонента. Они идут не в `custom_components/`, а в папку `/config/ttlock_ble/`.
 
 ### 2а. Скопируй YAML-файлы скриптов и карточек на HA:
 
 ```bash
 # Создать папку на HA и скопировать скрипты:
-cp -r ttlock_ble/ /config/ttlock_ble_x/
+cp -r ttlock_ble/ /config/ttlock_ble/
 ```
 
 В итоге на HA должна появиться структура:
 ```
-/config/ttlock_ble_x/
+/config/ttlock_ble/
 ├── ble_script.yaml
 ├── ble_list_script.yaml
 ├── ble_delete_script.yaml
@@ -91,13 +96,13 @@ cp -r ttlock_ble/ /config/ttlock_ble_x/
 
 ```yaml
 sozdat_pin_kod_ttlock_ble:
-  !include ttlock_ble_x/ble_script.yaml
+  !include custom_components/ttlock_ble/ble_script.yaml
 
 ttlock_ble_pokazat_spisok_pin_kodov:
-  !include ttlock_ble_x/ble_list_script.yaml
+  !include custom_components/ttlock_ble/ble_list_script.yaml
 
 ttlock_ble_udalit_istekshie_pin_kody:
-  !include ttlock_ble_x/ble_delete_script.yaml
+  !include custom_components/ttlock_ble/ble_delete_script.yaml
 ```
 
 Перезагрузи скрипты: **Инструменты разработчика → YAML → Перезагрузить скрипты**.
@@ -129,6 +134,17 @@ ttlock_ble_udalit_istekshie_pin_kody:
 
 ## Требования
 
-- Home Assistant с интеграцией `ha-ttlock-ble` (HACS)
+- Home Assistant с интеграцией `ttlock-ble` (HACS)
 - ESP32 BLE Proxy в зоне видимости замков
 - Замки добавлены с **Admin Key** (нужен для создания/удаления PIN-кодов)
+
+## Отладка типовых ошибок
+
+- **«expected str at 'passcode'»** — Browser Mod передаёт цифровой PIN как число;
+  поле `passcode` в `ble_script.yaml` намеренно объявлено **без** `selector` (HA
+  валидирует поля скрипта по selector'ам), а компонент использует `vol.Coerce(str)`.
+- **«Нет ответа от замка» / «BLE недоступен»** — TTLock нельзя разбудить BLE-запросом:
+  замок принимает GATT-соединение только пока сам активен (рекламируется после нажатия
+  на клавиатуре/сенсоре). Нажмите на клавиатуре замка и повторите. Подробная причина —
+  в логе HA (`get_passcodes: ошибка BLE` / `Нет BLE-соединения для ...`).
+
