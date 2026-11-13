@@ -10,7 +10,6 @@ fields:
         filter:
           - integration: ttlock_ble
             domain: lock
-
   browser_id:
     name: "Browser ID"
     required: false
@@ -43,10 +42,10 @@ sequence:
 
               Читаем список PIN-кодов для поиска истёкших.
 
-  # 3. Запрос текущего списка PIN-кодов через BLE (без проверки состояния в HA)
+  # 3. Запрос текущего списка PIN-кодов через BLE
   - action: ttlock_ble_passcode.get_passcodes
     continue_on_error: true
-    target:
+    data:
       entity_id: "{{ lock_entity }}"
     response_variable: resp
 
@@ -180,9 +179,8 @@ sequence:
               sequence:
                 - action: ttlock_ble_passcode.delete_passcode
                   continue_on_error: true
-                  target:
-                    entity_id: "{{ lock_entity }}"
                   data:
+                    entity_id: "{{ lock_entity }}"
                     passcode: "{{ repeat.item }}"
 
                 - if:

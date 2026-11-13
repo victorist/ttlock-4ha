@@ -10,7 +10,6 @@ fields:
         filter:
           - integration: ttlock_ble
             domain: lock
-
   browser_id:
     name: "Browser ID"
     required: false
@@ -44,10 +43,9 @@ sequence:
               Замок может находиться в спящем режиме — ожидаем пробуждения.
 
   # 3. Запрос к замку через BLE — без предварительной проверки состояния.
-  # TtlockBleConnection.async_get_passcodes() сам установит BLE-сессию через прокси.
   - action: ttlock_ble_passcode.get_passcodes
     continue_on_error: true
-    target:
+    data:
       entity_id: "{{ lock_entity }}"
     response_variable: resp
 

@@ -49,7 +49,6 @@ sequence:
       selected_name: >-
         {{ state_attr(lock_entity, 'friendly_name') | default(lock_entity) }}
       target_pin: "{{ passcode | string }}"
-
       # Коррекция дат: миллисекунды из Browser Mod -> строка YYYY-MM-DD HH:MM:SS
       formatted_start_time: >-
         {% set s = start_time | default('') | string | trim %}
@@ -141,7 +140,7 @@ sequence:
       # Если замок спал (state=unknown), эта команда открывает GATT-соединение.
       - action: ttlock_ble_passcode.get_passcodes
         continue_on_error: true
-        target:
+        data:
           entity_id: "{{ lock_entity }}"
         response_variable: wake_resp_main
 
@@ -152,13 +151,13 @@ sequence:
       # ШАГ 3в: Запись PIN-кода
       - action: ttlock_ble_passcode.add_passcode
         continue_on_error: true
-        target:
-          entity_id: "{{ lock_entity }}"
         data:
-          passcode: "{{ target_pin }}"
-          name: "{{ passcode_name }}"
-          start_time: "{{ formatted_start_time }}"
-          end_time: "{{ formatted_end_time }}"
+          entity_id: "{{ lock_entity }}"
+          data:
+            passcode: "{{ target_pin }}"
+            name: "{{ passcode_name }}"
+            start_time: "{{ formatted_start_time }}"
+            end_time: "{{ formatted_end_time }}"
 
       # ШАГ 3г: Пауза для обработки команды замком
       - delay:
@@ -167,7 +166,7 @@ sequence:
       # ШАГ 3д: Верификация — читаем коды и ищем только что созданный
       - action: ttlock_ble_passcode.get_passcodes
         continue_on_error: true
-        target:
+        data:
           entity_id: "{{ lock_entity }}"
         response_variable: resp_main
 
@@ -270,7 +269,7 @@ sequence:
 
           - action: ttlock_ble_passcode.get_passcodes
             continue_on_error: true
-            target:
+            data:
               entity_id: "{{ entity_p1 }}"
             response_variable: wake_resp_p1
 
@@ -279,20 +278,20 @@ sequence:
 
           - action: ttlock_ble_passcode.add_passcode
             continue_on_error: true
-            target:
-              entity_id: "{{ entity_p1 }}"
             data:
-              passcode: "{{ target_pin }}"
-              name: "{{ passcode_name }}"
-              start_time: "{{ formatted_start_time }}"
-              end_time: "{{ formatted_end_time }}"
+              entity_id: "{{ entity_p1 }}"
+              data:
+                passcode: "{{ target_pin }}"
+                name: "{{ passcode_name }}"
+                start_time: "{{ formatted_start_time }}"
+                end_time: "{{ formatted_end_time }}"
 
           - delay:
               seconds: 3
 
           - action: ttlock_ble_passcode.get_passcodes
             continue_on_error: true
-            target:
+            data:
               entity_id: "{{ entity_p1 }}"
             response_variable: resp_p1
 
@@ -404,7 +403,7 @@ sequence:
 
           - action: ttlock_ble_passcode.get_passcodes
             continue_on_error: true
-            target:
+            data:
               entity_id: "{{ entity_p2 }}"
             response_variable: wake_resp_p2
 
@@ -413,20 +412,20 @@ sequence:
 
           - action: ttlock_ble_passcode.add_passcode
             continue_on_error: true
-            target:
-              entity_id: "{{ entity_p2 }}"
             data:
-              passcode: "{{ target_pin }}"
-              name: "{{ passcode_name }}"
-              start_time: "{{ formatted_start_time }}"
-              end_time: "{{ formatted_end_time }}"
+              entity_id: "{{ entity_p2 }}"
+              data:
+                passcode: "{{ target_pin }}"
+                name: "{{ passcode_name }}"
+                start_time: "{{ formatted_start_time }}"
+                end_time: "{{ formatted_end_time }}"
 
           - delay:
               seconds: 3
 
           - action: ttlock_ble_passcode.get_passcodes
             continue_on_error: true
-            target:
+            data:
               entity_id: "{{ entity_p2 }}"
             response_variable: resp_p2
 
@@ -502,7 +501,7 @@ sequence:
 
           - action: ttlock_ble_passcode.get_passcodes
             continue_on_error: true
-            target:
+            data:
               entity_id: "{{ entity_kalitka }}"
             response_variable: wake_resp_kalitka
 
@@ -511,20 +510,20 @@ sequence:
 
           - action: ttlock_ble_passcode.add_passcode
             continue_on_error: true
-            target:
-              entity_id: "{{ entity_kalitka }}"
             data:
-              passcode: "{{ target_pin }}"
-              name: "{{ passcode_name }}"
-              start_time: "{{ formatted_start_time }}"
-              end_time: "{{ formatted_end_time }}"
+              entity_id: "{{ entity_kalitka }}"
+              data:
+                passcode: "{{ target_pin }}"
+                name: "{{ passcode_name }}"
+                start_time: "{{ formatted_start_time }}"
+                end_time: "{{ formatted_end_time }}"
 
           - delay:
               seconds: 3
 
           - action: ttlock_ble_passcode.get_passcodes
             continue_on_error: true
-            target:
+            data:
               entity_id: "{{ entity_kalitka }}"
             response_variable: resp_kalitka
 

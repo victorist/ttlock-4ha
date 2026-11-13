@@ -1,0 +1,54 @@
+{
+  "services": {
+    "add_passcode": {
+      "name": "Добавить PIN-код",
+      "description": "Добавляет пользовательский PIN-код в замок TTLock напрямую через BLE. Требует Admin Key. Код записывается в память замка и работает без облака.",
+      "fields": {
+        "entity_id": {
+          "name": "Замок",
+          "description": "Целевой замок (интеграция ttlock_ble)"
+        },
+        "passcode": {
+          "name": "PIN-код",
+          "description": "Цифровой код от 4 до 9 знаков"
+        },
+        "name": {
+          "name": "Имя",
+          "description": "Название кода для идентификации"
+        },
+        "start_time": {
+          "name": "Начало действия",
+          "description": "Дата и время начала в формате YYYY-MM-DD HH:MM:SS"
+        },
+        "end_time": {
+          "name": "Окончание действия",
+          "description": "Дата и время окончания в формате YYYY-MM-DD HH:MM:SS"
+        }
+      }
+    },
+    "get_passcodes": {
+      "name": "Получить список PIN-кодов",
+      "description": "Читает список PIN-кодов из памяти замка через BLE. Видны только Custom Passcode (period/permanent/circle).",
+      "fields": {
+        "entity_id": {
+          "name": "Замок",
+          "description": "Целевой замок (интеграция ttlock_ble)"
+        }
+      }
+    },
+    "delete_passcode": {
+      "name": "Удалить PIN-код",
+      "description": "Удаляет PIN-код из замка через BLE по значению кода. Требует Admin Key.",
+      "fields": {
+        "entity_id": {
+          "name": "Замок",
+          "description": "Целевой замок (интеграция ttlock_ble)"
+        },
+        "passcode": {
+          "name": "PIN-код",
+          "description": "Код для удаления (цифры)"
+        }
+      }
+    }
+  }
+}
