@@ -22,7 +22,7 @@ Adaptation of the project to work through the **ttlock-ble** integration (ESP32 
 │   ├── ble_list_script.yaml      # PIN code list script (BLE)
 │   ├── ble_delete_script.yaml    # Expired PIN code removal script (BLE)
 ├── ble_passcode_cards/          ← dashboard cards
-│   ├── ble_card.yaml             # PIN code creation card
+│   ├── ble_card.yaml             # PIN code creation card (multiple lock selection)
 │   ├── ble_delete_card.yaml      # Expired PIN code removal card
 │   └── ble_passcodes_card.yaml   # PIN code list card
 
@@ -115,6 +115,29 @@ Reload the scripts: **Developer Tools → YAML → Reload scripts**.
 ## Step 3: Adding dashboard cards
 
 Add the cards from the `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml` files via Lovelace Dashboard → Edit → Add Card → Manual.
+
+## Creating a PIN code in multiple locks
+
+The **“TTLock BLE PIN code management”** card (`ble_card.yaml`) lets you select
+**one or several locks** — the “Locks” field uses multi-select
+(`entity` + `multiple: true`).
+
+The `ble_script.yaml` script (`sozdat_pin_kod_ttlock_ble`):
+
+- creates **the same PIN code** (same name and validity period) **only in the selected locks**;
+- processes locks one by one: wake-up (`get_passcodes`) → write (`add_passcode`) →
+  verification (`get_passcodes`); a 10-second BLE pause between locks;
+- locks with the `unavailable` state are skipped and marked in the summary report;
+- when finished, it shows a summary result (popup + persistent notification).
+
+> ⚠️ The previous logic that automatically duplicated the code into “related”
+> locks (entrance 1 / entrance 2 / gate — by lock name) has been removed.
+> If the code is also needed in the neighbouring locks — just select them
+> in the card together with the main one.
+
+> 📌 The script field has been renamed: `lock_entity` → `lock_entities` (a list).
+> A single lock can still be passed as a string — the script converts it to a list
+> automatically. Update the card and the script together (see Steps 2–3).
 
 ## What changed compared to the cloud version
 
