@@ -14,10 +14,11 @@ tap_action:
 
       content:
 
-        - name: lock_entity
-          label: "Замок"
+        - name: lock_entities
+          label: "Замки (можно выбрать несколько)"
           selector:
             entity:
+              multiple: true
               filter:
                 - integration: ttlock_ble
                   domain: lock
