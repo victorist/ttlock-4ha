@@ -30,9 +30,9 @@ fields:
   # ВАЖНО: без selector! Browser Mod передаёт цифровое значение как число (int),
   # а HA валидирует поля скрипта по selector'ам (text => str) и падает
   # с "expected str at 'passcode'".
-  # Строковое значение формируется ниже в target_pin через | string | to_json:
-  # голый "{{ passcode | string }}" недостаточно — HA делает literal_eval
-  # результата рендера, и "1920" снова превращается в int.
+  # Тип target_pin на разных версиях HA может быть и int, и str (нативный разбор
+  # шаблонов неоднозначен) — поэтому все потребители target_pin в скрипте
+  # применяют | string и не полагаются на конкретный тип.
   passcode:
     name: "PIN-код"
     required: true
@@ -78,11 +78,12 @@ sequence:
 
       bid: "{{ browser_id | default('') }}"
 
-      # to_json ОБЯЗАТЕЛЕН: HA приводит результат рендера переменной к нативному
-      # типу через ast.literal_eval — строка «1920» стала бы int, и перебор
-      # значения в валидации падал с «TypeError: 'int' object is not iterable».
-      # to_json даёт «"1920"» -> literal_eval -> настоящая строка.
-      target_pin: "{{ (passcode | default('')) | string | trim | to_json }}"
+      # БЕЗ to_json/кавычек: нативный разбор шаблонов HA неоднозначен между
+      # версиями — литерал «"1920"» может остаться строкой С кавычками, а «1920»
+      # стать int. Поэтому значение оставляем «как есть», а все потребители
+      # target_pin применяют | string (см. pin_val в валидации и | string
+      # при верификации; add_passcode принимает int через vol.Coerce(str)).
+      target_pin: "{{ (passcode | default('')) | string | trim }}"
 
       # Коррекция дат: миллисекунды из Browser Mod -> строка YYYY-MM-DD HH:MM:SS
       formatted_start_time: >-

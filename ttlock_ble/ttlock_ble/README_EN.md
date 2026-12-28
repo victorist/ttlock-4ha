@@ -183,10 +183,12 @@ This means that if Random Timed Passcodes were created via the TTLock app before
   the `passcode` field in `ble_script.yaml` is intentionally declared **without** a
   `selector` (HA validates script fields against selectors), and the component
   uses `vol.Coerce(str)`.
-- **"TypeError: 'int' object is not iterable"** — a numeric PIN is sent by the browser as
-  a number, and HA runs `ast.literal_eval` on rendered variables: "1920" becomes an `int`
-  again, and any template iterating the value crashes. `target_pin` in `ble_script.yaml`
-  is therefore built as `| string | to_json` — it stays a real string after `literal_eval`.
+- **"TypeError: 'int' object is not iterable" / PIN shown quoted in the popup** — a numeric PIN
+  is sent by the browser as a number, and HA's native template parsing is ambiguous: "1920"
+  may become an `int`, while quoting the value via `to_json` may keep a string with quotes.
+  The script therefore does NOT rely on the `target_pin` type: every template that iterates
+  or compares the value applies `| string` (`pin_val = target_pin | string` in validation,
+  `| string` during verification).
 - **"SecurityError: access to attribute 'append' of 'list' object is unsafe"** — HA templates
   run in the `ImmutableSandboxedEnvironment` sandbox: mutating calls like `list.append()`
   are forbidden. Accumulate strings with `~` concatenation (or `namespace(...)` attributes),

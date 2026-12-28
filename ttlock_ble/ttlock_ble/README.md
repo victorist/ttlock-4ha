@@ -179,11 +179,12 @@ ttlock_ble_udalit_istekshie_pin_kody:
 - **«expected str at 'passcode'»** — Browser Mod передаёт цифровой PIN как число;
   поле `passcode` в `ble_script.yaml` намеренно объявлено **без** `selector` (HA
   валидирует поля скрипта по selector'ам), а компонент использует `vol.Coerce(str)`.
-- **«TypeError: 'int' object is not iterable»** — цифровой PIN браузер передаёт как число,
-  а HA при рендере переменных делает `ast.literal_eval`: «1920» снова становится `int`,
-  и любой шаблон, перебирающий значение (например, проверка «только цифры»), падает.
-  Поэтому `target_pin` в `ble_script.yaml` формируется как `| string | to_json` —
-  после `literal_eval` остаётся настоящей строкой.
+- **«TypeError: 'int' object is not iterable» / PIN в кавычках во popup** — цифровой PIN
+  браузер передаёт как число, а нативный разбор шаблонов HA неоднозначен: «1920» может
+  стать `int`, а попытка «закавычить» значение через `to_json` может оставить строку
+  с кавычками. Поэтому скрипт НЕ полагается на тип `target_pin`: все шаблоны,
+  перебирающие или сравнивающие значение, применяют `| string`
+  (`pin_val = target_pin | string` в валидации, `| string` при верификации).
 - **«SecurityError: access to attribute 'append' of 'list' object is unsafe»** — шаблоны HA
   исполняются в песочнице `ImmutableSandboxedEnvironment`: изменяющие вызовы вроде
   `list.append()` запрещены. Накопление строк в шаблоне делается конкатенацией `~`
