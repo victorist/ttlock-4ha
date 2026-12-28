@@ -1,169 +1,116 @@
-# ttlock_ble_passcode — кастомный компонент
+# ttlock_ble_passcode — custom component
 
-Этот компонент добавляет сервисы управления PIN-кодами к интеграции `ha-ttlock-ble`.
-Коды хранятся в самом замке и управляются напрямую через BLE — облако TTlock не используется.
+This component adds PIN code management services to the `ha-ttlock-ble` integration.
+Codes are stored in the lock itself and managed directly over BLE — the TTLock cloud is not used.
 
-## Установка
+> 🌐 Русская версия: [README_RU.md](README_RU.md)
 
-Скопируй папку `ttlock_ble_passcode/` в директорию `config/custom_components/`
-вашего Home Assistant:
+## Installation
+
+Copy the `ttlock_ble_passcode/` folder into the `custom_components/` directory of your Home Assistant:
 
 ```
-config/custom_components/ttlock_ble_passcode/
+/config/custom_components/ttlock_ble_passcode/
   __init__.py
   manifest.json
   services.yaml
-  strings.json      # ОБЯЗАТЕЛЕН: описания сервисов для регистрации в HA
 ```
 
-После этого перезапусти Home Assistant.
+Then restart Home Assistant.
 
-## Предоставляемые сервисы
+## Provided services
 
-После установки станут доступны следующие сервисы (в разделе Инструменты разработчика → Сервисы):
+After installation the following services become available (Developer Tools → Services):
 
 ### `ttlock_ble_passcode.add_passcode`
-Добавляет PIN-код в замок через BLE.
+Adds a PIN code to the lock over BLE.
 
-| Параметр | Тип | Описание |
+| Parameter | Type | Description |
 |---------|-----|----------|
-| `entity_id` | entity | Замок (интеграция `ttlock_ble`, домен `lock`) |
-| `passcode` | string | PIN-код (4-9 цифр) |
-| `name` | string | Имя кода |
-| `start_time` | string | Начало в формате `YYYY-MM-DD HH:MM` |
-| `end_time` | string | Окончание в формате `YYYY-MM-DD HH:MM` |
+| `entity_id` | entity | Lock (`ttlock_ble` integration, `lock` domain) |
+| `passcode` | string | PIN code (4–9 digits) |
+| `name` | string | Code name; after creation it is saved automatically into the integration's name entity |
+| `start_time` | string | Start in `YYYY-MM-DD HH:MM` format |
+| `end_time` | string | End in `YYYY-MM-DD HH:MM` format |
+| `timeout` | number | BLE advertising window wait, seconds (10–600) |
 
-Возвращает в `response_variable`:
+Returns in `response_variable`:
 ```yaml
 success: true
 passcode: "12345"
 ```
 
 ### `ttlock_ble_passcode.get_passcodes`
-Читает список PIN-кодов из памяти замка через BLE.
+Reads the list of PIN codes from the lock's memory over BLE.
 
-| Параметр | Тип | Описание |
+| Parameter | Type | Description |
 |---------|-----|----------|
-| `entity_id` | entity | Замок |
-| `timeout` | number | Ожидание окна BLE-рекламы, сек (10–600) |
+| `entity_id` | entity | Lock |
+| `timeout` | number | BLE advertising window wait, seconds (10–600) |
 
-Возвращает:
+Returns:
 ```yaml
 passcodes:
   - passcode: "123456"
-    name: "Ключ Сяо"          # если имя задано text-сущностью интеграции
+    name: "Xiao's key"          # if the name is set in the integration's text entity
     type: "period"
     start_date: "2024-01-01 00:00"
     end_date: "2024-12-31 23:59"
   - passcode: "654321"
-    type: "permanent"          # имени нет — поле просто отсутствует
+    type: "permanent"          # no name — the field is simply absent
 ```
 
-> 💡 **Имена кодов.** Сам замок имён не хранит. Интеграция `ttlock_ble`
-> создаёт для каждого известного кода text-сущность «имя» — задайте
-> имя там (Устройство замка → сущность вида `Passcode name 1•••56`),
-> и оно появится в ответе сервиса и в popup списка.
+> 💡 **Code names.** The lock itself does not store names. The `ttlock_ble`
+> integration creates a "name" text entity for every known code — set the
+> name there (lock device → an entity like `Passcode name 1•••56`),
+> and it will appear in the service response and in the list popup.
 
-> ⚠️ Видны только Custom Passcode (записанные в память замка).
-> Random Timed Passcode (алгоритмические) через BLE не видны.
+> ⚠️ Only Custom Passcodes are visible (written into the lock's memory).
+> Random Timed Passcodes (algorithmic) are not visible over BLE.
 
 ### `ttlock_ble_passcode.delete_passcode`
-Удаляет PIN-код из замка по значению кода.
+Removes a PIN code from the lock by its value.
 
-| Параметр | Тип | Описание |
+| Parameter | Type | Description |
 |---------|-----|----------|
-| `entity_id` | entity | Замок |
-| `passcode` | string | Код для удаления |
+| `entity_id` | entity | Lock |
+| `passcode` | string | Code to remove |
+| `timeout` | number | BLE advertising window wait, seconds (10–600) |
 
-### `ttlock_ble_passcode.set_passcode_name`
-Задает или изменяет имя существующего PIN-кода. Замок имена не хранит —
-имя записывается в text-сущность интеграции `ttlock_ble` (хранится в HA).
-Полезно для кодов, созданных в облачном приложении: имя там есть, а в HA
-пустое — сверьте его в приложении TTLock и задайте вручную.
+## Event-driven start: how the advertising window wait works (v1.1)
 
-| Параметр | Тип | Описание |
-|---------|-----|----------|
-| `entity_id` | entity | Замок |
-| `passcode` | string | Код, которому задается имя (4–9 цифр) |
-| `name` | string | Новое имя (1–64 знака) |
-| `timeout` | number | Сколько секунд ждать появления text-сущности кода (10–600, по умолчанию 60) |
+TTLock locks are in deep sleep most of the time: the radio is active only when
+transmitting advertisement packets (roughly once every ~30 s), and a GATT
+connection is possible only inside that window. Therefore a service call started
+at a random moment often failed with "Lock unavailable over BLE".
 
-Возвращает в `response_variable`:
-```yaml
-success: true
-passcode: "123456"
-name: "Квартира 101"
-```
+Now the services follow the semantics "put the operation into a queue and return
+the result when the lock shows up on air":
 
-Если text-сущность кода не появилась за `timeout` секунд — ошибка
-(«код ещё не известен интеграции»): считайте список кодов этим замком
-и повторите.
+1. A call to `add_passcode` / `get_passcodes` / `delete_passcode` puts the operation
+   into a per-lock FIFO queue (`hass.data[DOMAIN]`). Operations for one lock run
+   strictly sequentially; for different locks — in parallel.
+2. "Lock on air" triggers (in priority order):
+   - **bluetooth callback** on the lock's MAC — the main path: when an advertisement
+     packet appears, the queue's wake event is set;
+   - the lock device's **"Last seen" sensor** (fallback when the bluetooth API
+     is unavailable): wake on sensor state update;
+   - **immediate attempts with retries** (if no trigger entities exist).
+3. The queue executor waits for the wake event (unless the lock looks "awake" by its
+   state or the "Bluetooth connection" diagnostic entity), then makes up to
+   `max_attempts_per_window` attempts with a `wake_retry_gap` pause, until the
+   `timeout` expires (default `default_timeout: 90`, can be overridden by the call's
+   `timeout` field, 10–600 s).
+4. When the timeout expires the operation fails with
+   "Timeout waiting for the BLE advertising window (N s) for <entity>". Scripts do not
+   need changes — the service contract has not changed.
 
-## Событийный старт: как работает ожидание окна рекламы (v1.1)
-
-Замки TTLock большую часть времени находятся в deep sleep: радиомодуль активен
-только в моменты передачи advertisement-пакетов (примерно раз в ~30 с), и
-GATT-соединение возможно только внутри этого окна. Поэтому вызов сервиса,
-стартовавший в случайный момент, часто падал с «Замок недоступен по BLE».
-
-Теперь сервисы работают по семантике «положи операцию в очередь и верни
-результат, когда замок появится в эфире»:
-
-1. Вызов `add_passcode` / `get_passcodes` / `delete_passcode` ставит операцию
-   в per-lock FIFO-очередь (`hass.data[DOMAIN]`). К одному замку операции
-   выполняются строго последовательно, к разным — параллельно.
-2. Триггер «замок в эфире» (в порядке приоритета):
-   - **bluetooth-колбэк** на MAC замка — основной путь: при появлении
-     advertisement-пакета взводится wake-событие очереди;
-   - **сенсор «Last seen»** устройства замка (fallback, если bluetooth API
-     недоступен): wake по обновлению состояния сенсора;
-   - **немедленные попытки с ретраями** (если сущностей-триггеров нет).
-3. Executor очереди ждёт wake-событие (если замок не «awake» по состоянию или
-   диагностической сущности «Bluetooth connection»), после чего делает до
-   `max_attempts_per_window` попыток с паузой `wake_retry_gap`, до истечения
-   `timeout` (по умолчанию `default_timeout: 90`, можно переопределить полем
-   `timeout` вызова, 10–600 с).
-4. По истечении таймаута операция завершается ошибкой
-   «Таймаут ожидания окна BLE-рекламы (N с) для <entity>». Скрипты менять не
-   нужно — контракт сервисов не изменился.
-
-## Что нового в v1.2.2
-
-- Стартовый лог перечисляет ВСЕ зарегистрированные сервисы (включая
-  `set_passcode_name`) и версию компонента. Если в журнале есть строка
-  «TTLock BLE Passcode Manager запущен (v1.2.2)» и 4 сервиса — установлена
-  новая версия.
-
-## Что нового в v1.2.1
-
-- Новый сервис `set_passcode_name` — задать/изменить имя существующего
-  PIN-кода (text-сущность интеграции `ttlock_ble`). Используется скриптом
-  «Переименовать PIN» для кодов из облачного приложения.
-
-## Что нового в v1.2.0
-
-- **Предрегистрация BLE-триггеров при старте HA** — окна рекламы всех замков
-  фиксируются заранее, первый вызов сервиса не теряет текущее окно.
-- **Свежесть рекламы**: попытка стартует немедленно, если последний пакет
-  от замка пришёл менее 2 с назад.
-- **Пассивное сканирование** (без SCAN_REQ/SCAN_RSP) — экономия эфирного
-  времени в коротком окне приёма замка.
-- **Глобальная сериализация GATT-транзакций** (один ESP32-прокси на все
-  замки): операции к разным замкам идут по очереди через прокси, без драки
-  за слоты соединений.
-- **Тайминги под окно бодрствования**: `max_attempts_per_window: 2`,
-  `wake_retry_gap: 0.4` с (обе попытки укладываются в одно окно).
-- **Сброс устаревших wake-событий** перед ожиданием и **разрыв зависшей
-  сессии** при ошибке чтения списка кодов.
-- **Имя кода из формы** теперь автоматически сохраняется в text-сущность
-  интеграции (появилось в v1.1.4) и возвращается в поле `name` (v1.1.3).
-
-Логи: цепочка «enqueue → wake event → attempt → success» видна при
-`logger: {logs: {custom_components.ttlock_ble_passcode: debug}}` в
+Logs: the "enqueue → wake event → attempt → success" chain is visible with
+`logger: {logs: {custom_components.ttlock_ble_passcode: debug}}` in
 `configuration.yaml`.
 
-## Требования
+## Requirements
 
 - Home Assistant 2024.1+
-- Интеграция `ha-ttlock-ble` установлена и настроена
-- Замки настроены с Admin Key (нужен для изменения PIN-кодов)
+- The `ha-ttlock-ble` integration installed and configured
+- Locks configured with an Admin Key (required to change PIN codes)
