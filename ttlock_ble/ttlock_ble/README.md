@@ -159,7 +159,7 @@ ttlock_ble_udalit_istekshie_pin_kody:
 | Создание PIN | `ttlock.create_passcode` | `ttlock_ble_passcode.add_passcode` |
 | Список PIN | `ttlock.list_passcodes` | `ttlock_ble_passcode.get_passcodes` |
 | Удаление | `ttlock.delete_passcode` + ID | `ttlock_ble_passcode.delete_passcode` + код |
-| Задержки | 20 сек (облако) | 10 сек (BLE прямой) |
+| Задержки | 20 сек (облако) | 10 сек между замками; timeout BLE-вызова 120 с |
 | Облако | Требуется | Не используется |
 
 ## Важное ограничение
@@ -176,6 +176,7 @@ ttlock_ble_udalit_istekshie_pin_kody:
 
 - Home Assistant с интеграцией `ttlock-ble` (HACS)
 - ESP32 BLE Proxy в зоне видимости замков
+- **Browser Mod** (HACS) — обязателен для карточек-попапов и сообщений скриптов
 - Замки добавлены с **Admin Key** (нужен для создания/удаления PIN-кодов)
 
 ## Отладка типовых ошибок

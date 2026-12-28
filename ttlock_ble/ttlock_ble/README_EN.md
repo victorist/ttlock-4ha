@@ -162,7 +162,7 @@ started on invalid input. Statuses in the summary report:
 | Create PIN | `ttlock.create_passcode` | `ttlock_ble_passcode.add_passcode` |
 | List PINs | `ttlock.list_passcodes` | `ttlock_ble_passcode.get_passcodes` |
 | Delete PIN | `ttlock.delete_passcode` + ID | `ttlock_ble_passcode.delete_passcode` + code |
-| Delays | 20 sec (cloud) | 10 sec (direct BLE) |
+| Delays | 20 sec (cloud) | 10 sec between locks; BLE call timeout 120 s |
 | Cloud | Required | Not used |
 
 ## Important limitation
@@ -179,6 +179,7 @@ This means that if Random Timed Passcodes were created via the TTLock app before
 
 - Home Assistant with the `ttlock-ble` integration (HACS)
 - ESP32 BLE Proxy within range of the locks
+- **Browser Mod** (HACS) — required for the popup cards and script notifications
 - Locks added with an **Admin Key** (required to create/remove PIN codes)
 
 ## Troubleshooting common errors
