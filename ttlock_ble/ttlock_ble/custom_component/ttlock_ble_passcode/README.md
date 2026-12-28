@@ -5,13 +5,15 @@
 
 ## Установка
 
-Скопируй папку `ttlock_ble_passcode/` в директорию `custom_components/` вашего Home Assistant:
+Скопируй папку `ttlock_ble_passcode/` в директорию `config/custom_components/`
+вашего Home Assistant:
 
 ```
-/config/custom_components/ttlock_ble_passcode/
+config/custom_components/ttlock_ble_passcode/
   __init__.py
   manifest.json
   services.yaml
+  strings.json      # ОБЯЗАТЕЛЕН: описания сервисов для регистрации в HA
 ```
 
 После этого перезапусти Home Assistant.

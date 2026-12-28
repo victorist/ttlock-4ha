@@ -59,13 +59,19 @@ Copy the `custom_component/` folder **from this repository** to the
 cp -r ttlock_ble/custom_component/ /config/custom_components/ttlock_ble_passcode/
 ```
 
-Or manually create the `/config/custom_components/ttlock_ble_passcode/` folder
-and copy three files into it:
+Or manually create the `config/custom_components/ttlock_ble_passcode/` folder
+and copy the component files into it (at least):
 ```
-/config/custom_components/ttlock_ble_passcode/__init__.py
-/config/custom_components/ttlock_ble_passcode/manifest.json
-/config/custom_components/ttlock_ble_passcode/services.yaml
+config/custom_components/ttlock_ble_passcode/__init__.py
+config/custom_components/ttlock_ble_passcode/manifest.json
+config/custom_components/ttlock_ble_passcode/services.yaml
+config/custom_components/ttlock_ble_passcode/strings.json   # REQUIRED
 ```
+
+> ⚠️ Do not confuse the folders in `custom_components/`: `ttlock_ble` is the
+> third-party lock integration, `ttlock_ble_passcode` is this component
+> (PIN code services). `strings.json` is required: without it the services
+> may not register in HA.
 
 > ⚠️ This is the **custom Python component only** (not the YAML scripts).
 > The YAML scripts are copied separately — see Step 2.

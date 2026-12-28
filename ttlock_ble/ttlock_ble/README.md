@@ -59,13 +59,19 @@
 cp -r ttlock_ble/custom_component/ /config/custom_components/ttlock_ble_passcode/
 ```
 
-Или вручную создай папку `/config/custom_components/ttlock_ble_passcode/`
-и скопируй в неё три файла:
+Или вручную создай папку `config/custom_components/ttlock_ble_passcode/`
+и скопируй в неё файлы компонента (как минимум):
 ```
-/config/custom_components/ttlock_ble_passcode/__init__.py
-/config/custom_components/ttlock_ble_passcode/manifest.json
-/config/custom_components/ttlock_ble_passcode/services.yaml
+config/custom_components/ttlock_ble_passcode/__init__.py
+config/custom_components/ttlock_ble_passcode/manifest.json
+config/custom_components/ttlock_ble_passcode/services.yaml
+config/custom_components/ttlock_ble_passcode/strings.json   # ОБЯЗАТЕЛЕН
 ```
+
+> ⚠️ Не путай папки в `custom_components/`: `ttlock_ble` — сторонняя
+> интеграция замков, `ttlock_ble_passcode` — этот компонент (сервисы
+> PIN-кодов). `strings.json` обязателен: без него сервисы могут
+> не зарегистрироваться в HA.
 
 > ⚠️ Это **только кастомный Python-компонент** (не YAML-скрипты).
 > YAML-скрипты копируются отдельно — см. Шаг 2.
