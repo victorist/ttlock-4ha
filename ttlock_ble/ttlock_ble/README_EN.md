@@ -187,6 +187,10 @@ This means that if Random Timed Passcodes were created via the TTLock app before
   a number, and HA runs `ast.literal_eval` on rendered variables: "1920" becomes an `int`
   again, and any template iterating the value crashes. `target_pin` in `ble_script.yaml`
   is therefore built as `| string | to_json` — it stays a real string after `literal_eval`.
+- **"SecurityError: access to attribute 'append' of 'list' object is unsafe"** — HA templates
+  run in the `ImmutableSandboxedEnvironment` sandbox: mutating calls like `list.append()`
+  are forbidden. Accumulate strings with `~` concatenation (or `namespace(...)` attributes),
+  not with a list.
 - **"No response from the lock" / "BLE unavailable"** — a TTLock cannot be woken up
   by a BLE request: the lock only accepts a GATT connection while it is active
   (advertising after a keypad/sensor touch). Touch the lock's keypad and retry.

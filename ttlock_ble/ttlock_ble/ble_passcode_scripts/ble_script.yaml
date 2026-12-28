@@ -145,18 +145,18 @@ sequence:
   # ==========================================================
   - variables:
       validation_error: >-
-        {% set errors = [] %}
         {% set pin_val = target_pin | string %}
         {% set pin_digits_ok = pin_val | reject('in', '0123456789') | list | length == 0 %}
+        {% set err = '' %}
         {% if (pin_val | length) < 4 or (pin_val | length) > 9 or not pin_digits_ok %}
-          {% do errors.append('PIN-код должен состоять только из цифр, 4–9 знаков (введено: «' ~ pin_val ~ '»)') %}
+          {% set err = 'PIN-код должен состоять только из цифр, 4–9 знаков (введено: «' ~ pin_val ~ '»)' %}
         {% endif %}
         {% if (formatted_start_time | length) == 0 or (formatted_end_time | length) == 0 %}
-          {% do errors.append('Не удалось распознать дату начала или окончания') %}
+          {% set err = err ~ ('; ' if err else '') ~ 'Не удалось распознать дату начала или окончания' %}
         {% elif formatted_start_time >= formatted_end_time %}
-          {% do errors.append('Дата и время начала должны быть раньше окончания') %}
+          {% set err = err ~ ('; ' if err else '') ~ 'Дата и время начала должны быть раньше окончания' %}
         {% endif %}
-        {{ errors | join('; ') }}
+        {{ err }}
 
   - if:
       - condition: template
