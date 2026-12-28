@@ -1,5 +1,5 @@
 type: button
-name: Управление PIN-кодом TTLock BLE
+name: Создание PIN-кодов TTLock замков
 icon: mdi:form-textbox-password
 
 tap_action:
