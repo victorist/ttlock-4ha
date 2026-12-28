@@ -56,7 +56,7 @@
 
 ```bash
 # Из корня репозитория (на машине с репозиторием):
-cp -r ttlock_ble/custom_component/ /config/custom_components/ttlock_ble_passcode/
+cp -r custom_component/ /config/custom_components/ttlock_ble_passcode/
 ```
 
 Или вручную создай папку `config/custom_components/ttlock_ble_passcode/`

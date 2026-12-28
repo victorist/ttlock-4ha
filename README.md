@@ -56,7 +56,7 @@ Copy the `custom_component/` folder **from this repository** to the
 
 ```bash
 # From the repository root (on the machine hosting the repository):
-cp -r ttlock_ble/custom_component/ /config/custom_components/ttlock_ble_passcode/
+cp -r custom_component/ /config/custom_components/ttlock_ble_passcode/
 ```
 
 Or manually create the `config/custom_components/ttlock_ble_passcode/` folder
