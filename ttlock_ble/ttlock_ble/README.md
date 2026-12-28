@@ -1,108 +1,109 @@
-# TTLock BLE — локальное управление PIN-кодами
+# TTLock BLE — local PIN code management
 
-Адаптация проекта для работы через интеграцию **ttlock-ble** (BLE Proxy на ESP32) без использования облака TTLock.
+Adaptation of the project to work through the **ttlock-ble** integration (ESP32 BLE Proxy) without using the TTLock cloud.
 
-> 🌐 English version: [README_EN.md](README_EN.md)
+> 🌐 Русская версия: [README_RU.md](README_RU.md)
 
-## Новая структура репозитория
+## Repository layout
 ```
 /config/
 ├── custom_components/
-    └── ttlock_ble_passcode/    ← только код компонента
-      ├── __init__.py             # Основной файл компонента
-      ├── manifest.json           # Манифест компонента
-      └── services.yaml           # Описание предоставляемых сервисов
-      └── strings.json.           # В современных версиях Home Assistant регистрация сервисов 
-                                  # через 'hass.services.async_register' требует наличия файла
-                                  # 'strings.json' в папке интеграции для описания полей сервисов. 
-                                  # Без него HA может молча игнорировать регистрацию или 
-                                  # падать с ошибкой, которая не всегда явно видна в основном логе.
-└── ble_passcode_scripts/       ← только скрипты компонента
-    ├── ble_script.yaml           # Скрипт создания PIN-кода (BLE)
-    ├── ble_list_script.yaml      # Скрипт просмотра списка PIN-кодов (BLE)
-    ├── ble_delete_script.yaml    # Скрипт удаления истёкших PIN-кодов (BLE)
-    ├── ble_select_delete_script.yaml   # Popup выбора PIN-кодов для удаления
-    ├── ble_delete_selected_script.yaml # Удаление выбранных PIN-кодов (BLE)
-    ├── ble_rename_script.yaml          # Popup переименования PIN-кода
-    └── ble_rename_apply_script.yaml    # Применение нового имени PIN-кода
-└── ble_passcode_cards/          ← карточки для дашборда
-    ├── ble_card.yaml             # Карточка создания PIN-кода (выбор нескольких замков)
-    ├── ble_rename_card.yaml      # Карточка переименования PIN-кода
-    ├── ble_delete_card.yaml      # Карточка удаления истёкших PIN-кодов
-    └── ble_passcodes_card.yaml   # Карточка просмотра PIN-кодов
+│   └── ttlock_ble_passcode/    ← component code only
+│     ├── __init__.py             # Main component file
+│     ├── manifest.json           # Component manifest
+│     └── services.yaml           # Descriptions of the provided services
+│     └── strings.json.           # In recent Home Assistant versions, registering services
+│                                 # via 'hass.services.async_register' requires a 'strings.json'
+│                                 # file in the integration folder that describes the service fields.
+│                                 # Without it, HA may silently ignore the registration or
+│                                 # fail with an error that is not always visible in the main log.
+├── ble_passcode_scripts/       ← component scripts only
+│   ├── ble_script.yaml           # PIN code creation script (BLE)
+│   ├── ble_list_script.yaml      # PIN code list script (BLE)
+│   ├── ble_delete_script.yaml    # Expired PIN code removal script (BLE)
+│   ├── ble_select_delete_script.yaml   # Popup to pick PIN codes for deletion
+│   ├── ble_delete_selected_script.yaml # Delete selected PIN codes (BLE)
+│   ├── ble_rename_script.yaml          # Popup to rename a PIN code
+│   └── ble_rename_apply_script.yaml    # Apply the new PIN code name
+├── ble_passcode_cards/          ← dashboard cards
+│   ├── ble_card.yaml             # PIN code creation card (multiple lock selection)
+│   ├── ble_rename_card.yaml      # PIN code rename card
+│   ├── ble_delete_card.yaml      # Expired PIN code removal card
+│   └── ble_passcodes_card.yaml   # PIN code list card
 
 
 ```
-## Как это работает
+## How it works
 
 ```
-Замок TTLock ←──BLE──→ ESP32 BLE Proxy ←──WiFi──→ Home Assistant
+TTLock lock ←──BLE──→ ESP32 BLE Proxy ←──WiFi──→ Home Assistant
                                                           │
                                                     ttlock_ble_passcode
-                                                    (кастомный компонент)
+                                                    (custom component)
                                                           │
-                                                    YAML Scripts
-                                                    (ble_script.yaml и др.)
+                                                    YAML scripts
+                                                    (ble_script.yaml etc.)
 ```
 
-1. **`ttlock-ble`** — уже установленная интеграция, управляет lock/unlock через BLE
-2. **`ttlock_ble_passcode`** — кастомный компонент (из папки `custom_component/`), добавляет сервисы для PIN-кодов
-3. **YAML-скрипты** — вызывают сервисы кастомного компонента
+1. **`ttlock-ble`** — an already installed integration that handles lock/unlock over BLE
+2. **`ttlock_ble_passcode`** — a custom component (from the `custom_component/` folder) that adds PIN code services
+3. **YAML scripts** — call the custom component services
 
-## Шаг 1: Установка кастомного компонента
+## Step 1: Installing the custom component
 
-Скопируй папку `custom_component/` **из этого репозитория** в директорию
-`/config/custom_components/ttlock_ble_passcode/` на сервере Home Assistant:
+Copy the `custom_component/` folder **from this repository** to the
+`/config/custom_components/ttlock_ble_passcode/` directory on your Home Assistant server:
 
 ```bash
-# Из корня репозитория (на машине с репозиторием):
+# From the repository root (on the machine hosting the repository):
 cp -r ttlock_ble/custom_component/ /config/custom_components/ttlock_ble_passcode/
 ```
 
-Или вручную создай папку `config/custom_components/ttlock_ble_passcode/`
-и скопируй в неё файлы компонента (как минимум):
+Or manually create the `config/custom_components/ttlock_ble_passcode/` folder
+and copy the component files into it (at least):
 ```
 config/custom_components/ttlock_ble_passcode/__init__.py
 config/custom_components/ttlock_ble_passcode/manifest.json
 config/custom_components/ttlock_ble_passcode/services.yaml
-config/custom_components/ttlock_ble_passcode/strings.json   # ОБЯЗАТЕЛЕН
+config/custom_components/ttlock_ble_passcode/strings.json   # REQUIRED
 ```
 
-> ⚠️ Не путай папки в `custom_components/`: `ttlock_ble` — сторонняя
-> интеграция замков, `ttlock_ble_passcode` — этот компонент (сервисы
-> PIN-кодов). `strings.json` обязателен: без него сервисы могут
-> не зарегистрироваться в HA.
+> ⚠️ Do not confuse the folders in `custom_components/`: `ttlock_ble` is the
+> third-party lock integration, `ttlock_ble_passcode` is this component
+> (PIN code services). `strings.json` is required: without it the services
+> may not register in HA.
 
-> ⚠️ Это **только кастомный Python-компонент** (не YAML-скрипты).
-> YAML-скрипты копируются отдельно — см. Шаг 2.
+> ⚠️ This is the **custom Python component only** (not the YAML scripts).
+> The YAML scripts are copied separately — see Step 2.
 
-### Добавить в `configuration.yaml`:
+### Add to `configuration.yaml`:
 
 ```yaml
 ttlock_ble_passcode:
-  # Опционально: сколько секунд (10–600) компонент пассивно ждёт
-  # естественного объявления замка. Замок сам выпускает рекламу
-  # с тем или иным периодом — компонент подключается в коротком
-  # интервале слушания после пакета. Если период у ваших замков
-  # большой (30 с и более) — увеличьте значение:
+  # Optional: how many seconds (10–600) the component passively waits
+  # for the lock's own advertisement. The lock emits advertisements on
+  # its own schedule — the component connects in the short listening
+  # window right after a packet. If your locks have a long period
+  # (30 s and more), increase the value:
   default_timeout: 240
 ```
 
-Перезапусти Home Assistant.
+Restart Home Assistant.
 
-## Шаг 2: Копирование YAML-скриптов на HA и их подключение
+## Step 2: Copying the YAML scripts to HA and registering them
 
-> ℹ️ YAML-скрипты (`ble_script.yaml` и др.) — это **отдельные файлы** от кастомного
-> компонента. Они идут не в `custom_components/`, а в папку `/config/ble_passcode_scripts/`.
+> ℹ️ The YAML scripts (`ble_script.yaml` etc.) are **separate files** from the custom
+> component. They do not go into `custom_components/` — put them into the
+> `/config/ble_passcode_scripts/` folder.
 
-### 2а. Скопируй YAML-файлы скриптов и карточек на HA:
+### 2а. Copy the script and card YAML files to HA:
 
 ```bash
-# Создать папку на HA и скопировать скрипты:
+# Create the folder on HA and copy the scripts:
 cp -r ttlock_ble/ /config/ble_passcode_scripts/
 ```
 
-В итоге на HA должна появиться структура:
+As a result, the following structure should appear on HA:
 ```
 /config/ble_passcode_scripts/
 ├── ble_script.yaml
@@ -113,7 +114,7 @@ cp -r ttlock_ble/ /config/ble_passcode_scripts/
 └── ble_delete_card.yaml
 ```
 
-### 2б. Добавь включения в `/config/scripts.yaml`:
+### 2б. Add the includes to `/config/scripts.yaml`:
 
 ```yaml
 sozdat_pin_kod_ttlock_ble:
@@ -138,93 +139,96 @@ ttlock_ble_primenit_pereimenovanie:
   !include ble_passcode_scripts/ble_rename_apply_script.yaml
 ```
 
-Перезагрузи скрипты: **Инструменты разработчика → YAML → Перезагрузить скрипты**.
+Reload the scripts: **Developer Tools → YAML → Reload scripts**.
 
-## Шаг 3: Добавление карточек дашборда
+## Step 3: Adding dashboard cards
 
-Добавь карточки из файлов `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml`, `ble_rename_card.yaml` через Lovelace Dashboard → Edit → Add Card → Manual.
+Add the cards from the `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml`, `ble_rename_card.yaml` files via Lovelace Dashboard → Edit → Add Card → Manual.
 
-> ⚠️ **«Визуальный редактор не поддерживается»** при открытии карточки — это
-> ожидаемо и не ошибка: карточки используют кастомное действие
-> `fire-dom-event` из Browser Mod (встроенный редактор HA знает только
-> стандартные действия: toggle/more-info/call-service/navigate/…).
-> Карточки полностью работоспособны — редактируй и сохраняй их
-> **в YAML-редакторе**. Не переключайся в визуальный редактор: HA при
-> этом может потерять блоки `browser_mod` / `fire-dom-event` и сломать карточки.
+> ⚠️ **“Visual editor not supported”** when opening a card is expected and
+> not an error: the cards use the custom `fire-dom-event` action from
+> Browser Mod (the built-in HA editor only knows standard actions:
+> toggle/more-info/call-service/navigate/…). The cards are fully functional —
+> edit and save them **in the YAML editor**. Do not switch to the visual
+> editor: HA may then drop the `browser_mod` / `fire-dom-event` blocks
+> and break the cards.
 
-## Создание PIN-кода в нескольких замках
+## Creating a PIN code in multiple locks
 
-Карточка **«Управление PIN-кодом TTLock BLE»** (`ble_card.yaml`) позволяет выбрать
-**один или несколько замков** — поле «Замки» использует множественный выбор
+The **“TTLock BLE PIN code management”** card (`ble_card.yaml`) lets you select
+**one or several locks** — the “Locks” field uses multi-select
 (`entity` + `multiple: true`).
 
-Скрипт `ble_script.yaml` (`sozdat_pin_kod_ttlock_ble`):
+The `ble_script.yaml` script (`sozdat_pin_kod_ttlock_ble`):
 
-- создаёт **один и тот же PIN-код** (одинаковое имя и срок действия) **только в выбранных замках**;
-- поля дат необязательны: пустое «Начало» = сегодня 14:00, пустое «Окончание» = завтра 11:00;
-- обрабатывает замки по очереди: пробуждение (`get_passcodes`) → запись (`add_passcode`) →
-  проверка (`get_passcodes`); между замками — пауза 10 секунд (BLE);
-- каждый BLE-вызов ждёт объявления замка не дольше 120 с (`timeout: 120`) — при периоде
-  объявлений 15–20 с подключение обычно происходит за 15–20 с; замок, не ответивший на
-  пробуждение, пропускается без дальнейших долгих ожиданий;
-- замки со статусом `unavailable` пропускаются и помечаются в итоговом отчёте;
-- по завершении показывает сводный результат (popup + постоянное уведомление).
+- creates **the same PIN code** (same name and validity period) **only in the selected locks**;
+- the date fields are optional: empty “Start” = today at 14:00, empty “End” = tomorrow at 11:00;
+- processes locks one by one: wake-up (`get_passcodes`) → write (`add_passcode`) →
+  verification (`get_passcodes`); a 10-second BLE pause between locks;
+- every BLE call waits for the lock's advertisement at most 120 s (`timeout: 120`) —
+  with a 15–20 s advertisement period the lock usually connects within 15–20 s; a lock
+  that fails to answer the wake-up is skipped without further long waits;
+- locks with the `unavailable` state are skipped and marked in the summary report;
+- when finished, it shows a summary result (popup + persistent notification).
 
-Формат PIN: **только цифры, 4–9 знаков**. Скрипт проверяет PIN и даты (начало должно
-быть раньше окончания) **до** обращения к замкам — при некорректном вводе BLE-цикл
-не запускается. Статусы в итоговом отчёте:
+PIN format: **digits only, 4–9 characters**. The script validates the PIN and the dates
+(start must be earlier than the end) **before** touching the locks — the BLE cycle is not
+started on invalid input. Statuses in the summary report:
 
-- `✅ Подтверждён` — код найден в памяти замка после записи;
-- `❌ Не создан` — замок ответил, но кода в списке нет (замок отклонил запись);
-- `⚠️ Нет связи с замком (BLE)` — за время ожидания объявления (до 120 с) от замка
-  не поступило ни одной рекламы;
-- `⚠️ Проверка не удалась (BLE)` — запись отправлена, но контрольное чтение не прошло;
-- `⚠️ Замок недоступен` — сущность в статусе `unavailable`, замок пропущен.
+- `✅ Подтверждён` (confirmed) — the code was found in the lock's memory after writing;
+- `❌ Не создан` (not created) — the lock responded but the code is missing (write rejected);
+- `⚠️ Нет связи с замком (BLE)` (no connection) — no advertisement from the lock was
+  heard during the wait (up to 120 s);
+- `⚠️ Проверка не удалась (BLE)` (verification failed) — the write was sent but the
+  follow-up read failed;
+- `⚠️ Замок недоступен` (unavailable) — the entity is `unavailable`, the lock is skipped.
 
-> ⚠️ Прежняя логика автоматического дублирования кода в «связанные» замки
-> (подъезд 1 / подъезд 2 / калитка — по имени замка) удалена. Если код нужен
-> ещё и в соседних замках — просто выберите их в карточке вместе с основным.
+> ⚠️ The previous logic that automatically duplicated the code into “related”
+> locks (entrance 1 / entrance 2 / gate — by lock name) has been removed.
+> If the code is also needed in the neighbouring locks — just select them
+> in the card together with the main one.
 
-> 📌 Поле скрипта переименовано: `lock_entity` → `lock_entities` (список).
-> Один замок по-прежнему можно передать строкой — скрипт сам приведёт его к списку.
-> Карточку и скрипт обновляйте вместе (см. Шаги 2–3).
+> 📌 The script field has been renamed: `lock_entity` → `lock_entities` (a list).
+> A single lock can still be passed as a string — the script converts it to a list
+> automatically. Update the card and the script together (see Steps 2–3).
 
-## Переименование PIN-кода и удаление по выбору
+## Renaming a PIN code and deleting by selection
 
-Имена PIN-кодов **замок не хранит** — они живут только на стороне HA
-(text-сущности интеграции `ttlock_ble`). Для кодов, созданных в облачном
-приложении, поле «Имя» в списке пустое: сверьте имя в приложении TTLock
-и задайте его вручную.
+PIN code **names are not stored in the lock** — they live only on the HA side
+(text entities of the `ttlock_ble` integration). For codes created in the cloud
+app the “Name” field in the list is empty: check the name in the TTLock app
+and enter it manually.
 
-### Переименование
+### Renaming
 
-Карточка **«Переименовать PIN TTLock BLE»** (`ble_rename_card.yaml`):
+The **“Rename PIN TTLock BLE”** card (`ble_rename_card.yaml`):
 
-1. Выберите замок → скрипт читает список PIN-кодов;
-2. В popup выберите код и введите новое имя (сверьте с облачным значением);
-3. Скрипт вызывает сервис `ttlock_ble_passcode.set_passcode_name` —
-   имя записывается в text-сущность кода и появляется в списке.
+1. Pick a lock → the script reads the PIN code list;
+2. In the popup select the code and enter the new name (cross-check with the
+   cloud value);
+3. The script calls the `ttlock_ble_passcode.set_passcode_name` service —
+   the name is written into the code's text entity and appears in the list.
 
-Требуется компонент `ttlock_ble_passcode` **v1.2.1+**: обновите папку
-`custom_components/ttlock_ble_passcode/` и **перезапустите Home Assistant**
-(новый сервис, одной перезагрузки скриптов недостаточно).
+Requires the `ttlock_ble_passcode` component **v1.2.1+**: update the
+`custom_components/ttlock_ble_passcode/` folder and **restart Home Assistant**
+(new service — reloading scripts alone is not enough).
 
-Если замок не вышел в эфир за время ожидания (например, вне зоны прокси),
-скрипт покажет форму ввода PIN вручную: введите код из приложения TTLock и
-новое имя. Переименование выполнится без BLE, если код уже известен
-интеграции `ttlock_ble` (облачные коды она узнаёт при синхронизации);
-иначе появится ошибка «код ещё не известен интеграции» — считайте список
-кодов этим замком и повторите.
+If the lock did not come on air during the wait (e.g. out of the proxy's range),
+the script shows a manual PIN entry form: enter the code from the TTLock app
+and the new name. The rename will complete without BLE if the code is already
+known to the `ttlock_ble` integration (it learns cloud codes during sync);
+otherwise an error “code not yet known to the integration” appears — read the
+code list with this lock and retry.
 
-### Удаление по выбору
+### Deleting by selection
 
-В popup списка PIN-кодов («Показать PIN-коды») появилась кнопка
-**«🗑️ Выбрать вручную…» / «🗑️ Выбрать для удаления…»**: открывается форма
-с multi-select всех кодов (код — имя — срок — метка «ИСТЁК»). Выберите
-один или несколько кодов → «🗑️ Удалить выбранные». Быстрый сценарий
-«Удалить истёкшие (N)» сохранён.
+The PIN code list popup (“Show PIN codes”) now has a
+**“🗑️ Select manually…” / “🗑️ Select for deletion…”** button: a form opens with
+a multi-select of all codes (code — name — expiry — “EXPIRED” mark). Choose one
+or several codes → “🗑️ Delete selected”. The quick “Delete expired (N)”
+scenario is kept.
 
-Новые скрипты — добавьте включения в `scripts.yaml` (Шаг 2б):
+New scripts — add the includes to `scripts.yaml` (Step 2б):
 
 ```yaml
 ttlock_ble_vybor_pin_dlya_udaleniya:
@@ -240,55 +244,56 @@ ttlock_ble_primenit_pereimenovanie:
   !include ble_passcode_scripts/ble_rename_apply_script.yaml
 ```
 
-## Что изменилось по сравнению с облачной версией
+## What changed compared to the cloud version
 
-| | Облачная (`ttlock/`) | BLE (`ttlock_ble/`) |
+| | Cloud (`ttlock/`) | BLE (`ttlock_ble/`) |
 |--|--|--|
-| Замок | `integration: ttlock` | `integration: ttlock_ble` |
-| Создание PIN | `ttlock.create_passcode` | `ttlock_ble_passcode.add_passcode` |
-| Список PIN | `ttlock.list_passcodes` | `ttlock_ble_passcode.get_passcodes` |
-| Удаление | `ttlock.delete_passcode` + ID | `ttlock_ble_passcode.delete_passcode` + код |
-| Задержки | 20 сек (облако) | 10 сек между замками; timeout BLE-вызова 120 с |
-| Облако | Требуется | Не используется |
+| Lock | `integration: ttlock` | `integration: ttlock_ble` |
+| Create PIN | `ttlock.create_passcode` | `ttlock_ble_passcode.add_passcode` |
+| List PINs | `ttlock.list_passcodes` | `ttlock_ble_passcode.get_passcodes` |
+| Delete PIN | `ttlock.delete_passcode` + ID | `ttlock_ble_passcode.delete_passcode` + code |
+| Delays | 20 sec (cloud) | 10 sec between locks; BLE call timeout 120 s |
+| Cloud | Required | Not used |
 
-## Важное ограничение
+## Important limitation
 
-Через BLE видны только **Custom Passcode** (те, что физически записаны в память замка):
-- ✅ Period Passcode (с датами начала/конца)
+Over BLE only **Custom Passcodes** are visible (the ones physically stored in the lock's memory):
+- ✅ Period Passcode (with start/end dates)
 - ✅ Permanent Passcode
-- ✅ Circle Passcode (циклические)
-- ❌ Random Timed Passcode (алгоритмические) — не хранятся в замке, только в облаке
+- ✅ Circle Passcode (recurring)
+- ❌ Random Timed Passcode (algorithmic) — not stored in the lock, cloud only
 
-Это значит, что если до перехода на BLE создавались Random Timed Passcode через приложение TTLock, они не будут видны в BLE-списке. Новые коды, созданные через этот скрипт, будут Custom Period Passcode и будут видны.
+This means that if Random Timed Passcodes were created via the TTLock app before switching to BLE, they will not appear in the BLE list. New codes created through this script are Custom Period Passcodes and will be visible.
 
-## Требования
+## Requirements
 
-- Home Assistant с интеграцией `ttlock-ble` (HACS)
-- ESP32 BLE Proxy в зоне видимости замков
-- **Browser Mod** (HACS) — обязателен для карточек-попапов и сообщений скриптов
-- Замки добавлены с **Admin Key** (нужен для создания/удаления PIN-кодов)
+- Home Assistant with the `ttlock-ble` integration (HACS)
+- ESP32 BLE Proxy within range of the locks
+- **Browser Mod** (HACS) — required for the popup cards and script notifications
+- Locks added with an **Admin Key** (required to create/remove PIN codes)
 
-## Отладка типовых ошибок
+## Troubleshooting common errors
 
-- **«expected str at 'passcode'»** — Browser Mod передаёт цифровой PIN как число;
-  поле `passcode` в `ble_script.yaml` намеренно объявлено **без** `selector` (HA
-  валидирует поля скрипта по selector'ам), а компонент использует `vol.Coerce(str)`.
-- **«TypeError: 'int' object is not iterable» / PIN в кавычках во popup** — цифровой PIN
-  браузер передаёт как число, а нативный разбор шаблонов HA неоднозначен: «1920» может
-  стать `int`, а попытка «закавычить» значение через `to_json` может оставить строку
-  с кавычками. Поэтому скрипт НЕ полагается на тип `target_pin`: все шаблоны,
-  перебирающие или сравнивающие значение, применяют `| string`
-  (`pin_val = target_pin | string` в валидации, `| string` при верификации).
-- **«SecurityError: access to attribute 'append' of 'list' object is unsafe»** — шаблоны HA
-  исполняются в песочнице `ImmutableSandboxedEnvironment`: изменяющие вызовы вроде
-  `list.append()` запрещены. Накопление строк в шаблоне делается конкатенацией `~`
-  (или через `namespace(...)`), а не через список.
-- **«Нет ответа от замка» / «BLE недоступен»** — TTLock нельзя разбудить BLE-запросом:
-  замок принимает GATT-соединение только пока сам активен (рекламируется после нажатия
-  на клавиатуре/сенсоре). Нажмите на клавиатуре замка и повторите. Подробная причина —
-  в логе HA (`get_passcodes: ошибка BLE` / `Нет BLE-соединения для ...`).
-- **Спящий (dormant) замок может не выходить в эфир минутами** — период рекламы
-  непостоянен и зависит от состояния замка (в логе компонента виден замер:
-  «Период рекламы … медиана ~X с»). Нажмите на клавиатуру замка во время
-  ожидания: он сразу выдаст пачку объявлений и подключится.
-
+- **"expected str at 'passcode'"** — Browser Mod sends a numeric PIN as a number;
+  the `passcode` field in `ble_script.yaml` is intentionally declared **without** a
+  `selector` (HA validates script fields against selectors), and the component
+  uses `vol.Coerce(str)`.
+- **"TypeError: 'int' object is not iterable" / PIN shown quoted in the popup** — a numeric PIN
+  is sent by the browser as a number, and HA's native template parsing is ambiguous: "1920"
+  may become an `int`, while quoting the value via `to_json` may keep a string with quotes.
+  The script therefore does NOT rely on the `target_pin` type: every template that iterates
+  or compares the value applies `| string` (`pin_val = target_pin | string` in validation,
+  `| string` during verification).
+- **"SecurityError: access to attribute 'append' of 'list' object is unsafe"** — HA templates
+  run in the `ImmutableSandboxedEnvironment` sandbox: mutating calls like `list.append()`
+  are forbidden. Accumulate strings with `~` concatenation (or `namespace(...)` attributes),
+  not with a list.
+- **"No response from the lock" / "BLE unavailable"** — a TTLock cannot be woken up
+  by a BLE request: the lock only accepts a GATT connection while it is active
+  (advertising after a keypad/sensor touch). Touch the lock's keypad and retry.
+  The detailed reason is in the HA log (`get_passcodes: BLE error` /
+  `No BLE connection for ...`).
+- **A dormant lock may not advertise for minutes** — the advertising period is
+  irregular and depends on the lock's state (the component log shows an estimate:
+  “Период рекламы … медиана ~X с”). Touch the lock's keypad during the wait:
+  it immediately emits a burst of advertisements and connects.
