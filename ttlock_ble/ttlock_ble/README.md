@@ -21,8 +21,13 @@
     ├── ble_script.yaml           # Скрипт создания PIN-кода (BLE)
     ├── ble_list_script.yaml      # Скрипт просмотра списка PIN-кодов (BLE)
     ├── ble_delete_script.yaml    # Скрипт удаления истёкших PIN-кодов (BLE)
+    ├── ble_select_delete_script.yaml   # Popup выбора PIN-кодов для удаления
+    ├── ble_delete_selected_script.yaml # Удаление выбранных PIN-кодов (BLE)
+    ├── ble_rename_script.yaml          # Popup переименования PIN-кода
+    └── ble_rename_apply_script.yaml    # Применение нового имени PIN-кода
 └── ble_passcode_cards/          ← карточки для дашборда
     ├── ble_card.yaml             # Карточка создания PIN-кода (выбор нескольких замков)
+    ├── ble_rename_card.yaml      # Карточка переименования PIN-кода
     ├── ble_delete_card.yaml      # Карточка удаления истёкших PIN-кодов
     └── ble_passcodes_card.yaml   # Карточка просмотра PIN-кодов
 
@@ -107,13 +112,25 @@ ttlock_ble_pokazat_spisok_pin_kodov:
 
 ttlock_ble_udalit_istekshie_pin_kody:
   !include ble_passcode_scripts/ble_delete_script.yaml
+
+ttlock_ble_vybor_pin_dlya_udaleniya:
+  !include ble_passcode_scripts/ble_select_delete_script.yaml
+
+ttlock_ble_udalit_vybrannye_pin_kody:
+  !include ble_passcode_scripts/ble_delete_selected_script.yaml
+
+ttlock_ble_pereimenovat_pin:
+  !include ble_passcode_scripts/ble_rename_script.yaml
+
+ttlock_ble_primenit_pereimenovanie:
+  !include ble_passcode_scripts/ble_rename_apply_script.yaml
 ```
 
 Перезагрузи скрипты: **Инструменты разработчика → YAML → Перезагрузить скрипты**.
 
 ## Шаг 3: Добавление карточек дашборда
 
-Добавь карточки из файлов `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml` через Lovelace Dashboard → Edit → Add Card → Manual.
+Добавь карточки из файлов `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml`, `ble_rename_card.yaml` через Lovelace Dashboard → Edit → Add Card → Manual.
 
 ## Создание PIN-кода в нескольких замках
 
@@ -150,6 +167,50 @@ ttlock_ble_udalit_istekshie_pin_kody:
 > 📌 Поле скрипта переименовано: `lock_entity` → `lock_entities` (список).
 > Один замок по-прежнему можно передать строкой — скрипт сам приведёт его к списку.
 > Карточку и скрипт обновляйте вместе (см. Шаги 2–3).
+
+## Переименование PIN-кода и удаление по выбору
+
+Имена PIN-кодов **замок не хранит** — они живут только на стороне HA
+(text-сущности интеграции `ttlock_ble`). Для кодов, созданных в облачном
+приложении, поле «Имя» в списке пустое: сверьте имя в приложении TTLock
+и задайте его вручную.
+
+### Переименование
+
+Карточка **«Переименовать PIN TTLock BLE»** (`ble_rename_card.yaml`):
+
+1. Выберите замок → скрипт читает список PIN-кодов;
+2. В popup выберите код и введите новое имя (сверьте с облачным значением);
+3. Скрипт вызывает сервис `ttlock_ble_passcode.set_passcode_name` —
+   имя записывается в text-сущность кода и появляется в списке.
+
+Требуется компонент `ttlock_ble_passcode` **v1.2.1+**: обновите папку
+`custom_components/ttlock_ble_passcode/` и **перезапустите Home Assistant**
+(новый сервис, одной перезагрузки скриптов недостаточно).
+
+### Удаление по выбору
+
+В popup списка PIN-кодов («Показать PIN-коды») появилась кнопка
+**«🗑️ Выбрать вручную…» / «🗑️ Выбрать для удаления…»**: открывается форма
+с multi-select всех кодов (код — имя — срок — метка «ИСТЁК»). Выберите
+один или несколько кодов → «🗑️ Удалить выбранные». Быстрый сценарий
+«Удалить истёкшие (N)» сохранён.
+
+Новые скрипты — добавьте включения в `scripts.yaml` (Шаг 2б):
+
+```yaml
+ttlock_ble_vybor_pin_dlya_udaleniya:
+  !include ble_passcode_scripts/ble_select_delete_script.yaml
+
+ttlock_ble_udalit_vybrannye_pin_kody:
+  !include ble_passcode_scripts/ble_delete_selected_script.yaml
+
+ttlock_ble_pereimenovat_pin:
+  !include ble_passcode_scripts/ble_rename_script.yaml
+
+ttlock_ble_primenit_pereimenovanie:
+  !include ble_passcode_scripts/ble_rename_apply_script.yaml
+```
 
 ## Что изменилось по сравнению с облачной версией
 

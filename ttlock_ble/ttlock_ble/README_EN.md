@@ -21,8 +21,13 @@ Adaptation of the project to work through the **ttlock-ble** integration (ESP32 
 │   ├── ble_script.yaml           # PIN code creation script (BLE)
 │   ├── ble_list_script.yaml      # PIN code list script (BLE)
 │   ├── ble_delete_script.yaml    # Expired PIN code removal script (BLE)
+│   ├── ble_select_delete_script.yaml   # Popup to pick PIN codes for deletion
+│   ├── ble_delete_selected_script.yaml # Delete selected PIN codes (BLE)
+│   ├── ble_rename_script.yaml          # Popup to rename a PIN code
+│   └── ble_rename_apply_script.yaml    # Apply the new PIN code name
 ├── ble_passcode_cards/          ← dashboard cards
 │   ├── ble_card.yaml             # PIN code creation card (multiple lock selection)
+│   ├── ble_rename_card.yaml      # PIN code rename card
 │   ├── ble_delete_card.yaml      # Expired PIN code removal card
 │   └── ble_passcodes_card.yaml   # PIN code list card
 
@@ -108,13 +113,25 @@ ttlock_ble_pokazat_spisok_pin_kodov:
 
 ttlock_ble_udalit_istekshie_pin_kody:
   !include ble_passcode_scripts/ble_delete_script.yaml
+
+ttlock_ble_vybor_pin_dlya_udaleniya:
+  !include ble_passcode_scripts/ble_select_delete_script.yaml
+
+ttlock_ble_udalit_vybrannye_pin_kody:
+  !include ble_passcode_scripts/ble_delete_selected_script.yaml
+
+ttlock_ble_pereimenovat_pin:
+  !include ble_passcode_scripts/ble_rename_script.yaml
+
+ttlock_ble_primenit_pereimenovanie:
+  !include ble_passcode_scripts/ble_rename_apply_script.yaml
 ```
 
 Reload the scripts: **Developer Tools → YAML → Reload scripts**.
 
 ## Step 3: Adding dashboard cards
 
-Add the cards from the `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml` files via Lovelace Dashboard → Edit → Add Card → Manual.
+Add the cards from the `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml`, `ble_rename_card.yaml` files via Lovelace Dashboard → Edit → Add Card → Manual.
 
 ## Creating a PIN code in multiple locks
 
@@ -153,6 +170,51 @@ started on invalid input. Statuses in the summary report:
 > 📌 The script field has been renamed: `lock_entity` → `lock_entities` (a list).
 > A single lock can still be passed as a string — the script converts it to a list
 > automatically. Update the card and the script together (see Steps 2–3).
+
+## Renaming a PIN code and deleting by selection
+
+PIN code **names are not stored in the lock** — they live only on the HA side
+(text entities of the `ttlock_ble` integration). For codes created in the cloud
+app the “Name” field in the list is empty: check the name in the TTLock app
+and enter it manually.
+
+### Renaming
+
+The **“Rename PIN TTLock BLE”** card (`ble_rename_card.yaml`):
+
+1. Pick a lock → the script reads the PIN code list;
+2. In the popup select the code and enter the new name (cross-check with the
+   cloud value);
+3. The script calls the `ttlock_ble_passcode.set_passcode_name` service —
+   the name is written into the code's text entity and appears in the list.
+
+Requires the `ttlock_ble_passcode` component **v1.2.1+**: update the
+`custom_components/ttlock_ble_passcode/` folder and **restart Home Assistant**
+(new service — reloading scripts alone is not enough).
+
+### Deleting by selection
+
+The PIN code list popup (“Show PIN codes”) now has a
+**“🗑️ Select manually…” / “🗑️ Select for deletion…”** button: a form opens with
+a multi-select of all codes (code — name — expiry — “EXPIRED” mark). Choose one
+or several codes → “🗑️ Delete selected”. The quick “Delete expired (N)”
+scenario is kept.
+
+New scripts — add the includes to `scripts.yaml` (Step 2б):
+
+```yaml
+ttlock_ble_vybor_pin_dlya_udaleniya:
+  !include ble_passcode_scripts/ble_select_delete_script.yaml
+
+ttlock_ble_udalit_vybrannye_pin_kody:
+  !include ble_passcode_scripts/ble_delete_selected_script.yaml
+
+ttlock_ble_pereimenovat_pin:
+  !include ble_passcode_scripts/ble_rename_script.yaml
+
+ttlock_ble_primenit_pereimenovanie:
+  !include ble_passcode_scripts/ble_rename_apply_script.yaml
+```
 
 ## What changed compared to the cloud version
 
