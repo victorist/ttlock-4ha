@@ -1222,12 +1222,19 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_on_ha_stop)
 
+    integration_version = "unknown"
+    try:
+        integration_version = hass.data["loader"].async_get_integration(DOMAIN).version
+    except Exception:  # noqa: BLE001
+        pass
     _LOGGER.info(
-        "TTLock BLE Passcode Manager запущен. Зарегистрированы сервисы: "
-        "%s.%s, %s.%s, %s.%s",
+        "TTLock BLE Passcode Manager запущен (v%s). Зарегистрированы сервисы: "
+        "%s.%s, %s.%s, %s.%s, %s.%s",
+        integration_version,
         DOMAIN, SERVICE_ADD_PASSCODE,
         DOMAIN, SERVICE_GET_PASSCODES,
         DOMAIN, SERVICE_DELETE_PASSCODE,
+        DOMAIN, SERVICE_SET_PASSCODE_NAME,
     )
     return True
 
