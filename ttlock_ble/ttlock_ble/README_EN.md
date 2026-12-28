@@ -80,6 +80,12 @@ config/custom_components/ttlock_ble_passcode/strings.json   # REQUIRED
 
 ```yaml
 ttlock_ble_passcode:
+  # Optional: how many seconds (10–600) the component passively waits
+  # for the lock's own advertisement. The lock emits advertisements on
+  # its own schedule — the component connects in the short listening
+  # window right after a packet. If your locks have a long period
+  # (30 s and more), increase the value:
+  default_timeout: 240
 ```
 
 Restart Home Assistant.
