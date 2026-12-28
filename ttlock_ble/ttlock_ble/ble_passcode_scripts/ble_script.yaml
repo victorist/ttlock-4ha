@@ -91,7 +91,7 @@ sequence:
       formatted_start_time: >-
         {% set s = start_time | default('') | string | trim %}
         {% if s == '' %}
-          {{ today_at('14:00') | timestamp_custom('%Y-%m-%d %H:%M:%S') }}
+          {{ today_at('14:00').strftime('%Y-%m-%d %H:%M:%S') }}
         {% elif '-' in s %}
           {{ as_timestamp(s) | timestamp_custom('%Y-%m-%d %H:%M:%S', default=s) }}
         {% elif s | int(0) > 100000000000 %}
@@ -105,7 +105,7 @@ sequence:
       formatted_end_time: >-
         {% set s = end_time | default('') | string | trim %}
         {% if s == '' %}
-          {{ (today_at('11:00') + timedelta(days=1)) | timestamp_custom('%Y-%m-%d %H:%M:%S') }}
+          {{ (today_at('11:00') + timedelta(days=1)).strftime('%Y-%m-%d %H:%M:%S') }}
         {% elif '-' in s %}
           {{ as_timestamp(s) | timestamp_custom('%Y-%m-%d %H:%M:%S', default=s) }}
         {% elif s | int(0) > 100000000000 %}
