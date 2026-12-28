@@ -83,7 +83,10 @@ sequence:
         {% endif %}
       options_count: "{{ options_list | length }}"
 
-  # 5. Нет ответа от замка
+  # 5. Нет ответа от замка: обычный выбор из списка недоступен —
+  #    предлагаем ввести PIN вручную. Переименование работает и без BLE,
+  #    если код уже известен интеграции ttlock_ble (облачные коды она
+  #    узнаёт при синхронизации).
   - if:
       - condition: template
         value_template: "{{ not got_response }}"
@@ -101,21 +104,28 @@ sequence:
           - action: browser_mod.popup
             data:
               browser_id: "{{ bid }}"
-              title: "⚠️ BLE недоступен"
+              title: "⚠️ BLE недоступен — введите PIN вручную"
               adaptive: true
               content:
-                type: markdown
-                content: |
-                  ### ⚠️ Нет ответа от замка
-
-                  Не удалось получить список PIN-кодов через BLE.
-                  Возможные причины:
-                  - ESP32 BLE Proxy вне зоны видимости замка
-                  - Нет Admin Key для этого замка
-                  - Таймаут BLE-соединения
-
-                  Состояние в HA: **{{ states(lock_entity) }}**
-      - stop: "Нет ответа от замка"
+                - name: pin_code
+                  label: "PIN-код для переименования (цифры — см. приложение TTLock)"
+                  selector:
+                    text:
+                - name: new_name
+                  label: "Новое имя (сверьте с облачным значением)"
+                  selector:
+                    text:
+              left_button: "Отмена"
+              left_button_appearance: outlined
+              right_button: "✏️ Переименовать"
+              right_button_variant: primary
+              right_button_appearance: filled
+              right_button_action:
+                action: script.ttlock_ble_primenit_pereimenovanie
+                data:
+                  lock_entity: "{{ lock_entity }}"
+                  browser_id: "{{ bid }}"
+      - stop: "Замок не ответил — показана форма ввода PIN вручную"
         error: false
 
   # 6. В памяти замка нет кодов

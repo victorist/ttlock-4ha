@@ -206,6 +206,13 @@ Requires the `ttlock_ble_passcode` component **v1.2.1+**: update the
 `custom_components/ttlock_ble_passcode/` folder and **restart Home Assistant**
 (new service — reloading scripts alone is not enough).
 
+If the lock does not answer over BLE (far from the proxy / not woken up),
+the script shows a manual PIN entry form: enter the code from the TTLock app
+and the new name. The rename will complete without BLE if the code is already
+known to the `ttlock_ble` integration (it learns cloud codes during sync);
+otherwise an error “code not yet known to the integration” appears — read the
+code list with this lock and retry.
+
 ### Deleting by selection
 
 The PIN code list popup (“Show PIN codes”) now has a
