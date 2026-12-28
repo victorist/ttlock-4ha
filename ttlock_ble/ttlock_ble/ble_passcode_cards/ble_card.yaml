@@ -34,12 +34,12 @@ tap_action:
             text:
 
         - name: start_time
-          label: "Начало действия"
+          label: "Начало действия (пусто = сегодня 14:00)"
           selector:
             datetime:
 
         - name: end_time
-          label: "Окончание действия"
+          label: "Окончание действия (пусто = завтра 11:00)"
           selector:
             datetime:
 

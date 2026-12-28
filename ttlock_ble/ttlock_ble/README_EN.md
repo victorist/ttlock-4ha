@@ -125,8 +125,12 @@ The **“TTLock BLE PIN code management”** card (`ble_card.yaml`) lets you sel
 The `ble_script.yaml` script (`sozdat_pin_kod_ttlock_ble`):
 
 - creates **the same PIN code** (same name and validity period) **only in the selected locks**;
+- the date fields are optional: empty “Start” = today at 14:00, empty “End” = tomorrow at 11:00;
 - processes locks one by one: wake-up (`get_passcodes`) → write (`add_passcode`) →
   verification (`get_passcodes`); a 10-second BLE pause between locks;
+- every BLE call waits for the lock's advertisement at most 120 s (`timeout: 120`) —
+  with a 15–20 s advertisement period the lock usually connects within 15–20 s; a lock
+  that fails to answer the wake-up is skipped without further long waits;
 - locks with the `unavailable` state are skipped and marked in the summary report;
 - when finished, it shows a summary result (popup + persistent notification).
 

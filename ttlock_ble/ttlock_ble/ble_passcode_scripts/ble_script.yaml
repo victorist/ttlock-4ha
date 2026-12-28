@@ -37,15 +37,17 @@ fields:
     name: "PIN-код"
     required: true
 
+  # required: false — пустые поля получают значения по умолчанию в скрипте:
+  # начало — сегодня 14:00, окончание — завтра 11:00 (см. formatted_*_time).
   start_time:
     name: "Начало действия"
-    required: true
+    required: false
     selector:
       datetime:
 
   end_time:
     name: "Окончание действия"
-    required: true
+    required: false
     selector:
       datetime:
 
@@ -88,7 +90,9 @@ sequence:
       # Коррекция дат: миллисекунды из Browser Mod -> строка YYYY-MM-DD HH:MM:SS
       formatted_start_time: >-
         {% set s = start_time | default('') | string | trim %}
-        {% if '-' in s %}
+        {% if s == '' %}
+          {{ today_at('14:00') | timestamp_custom('%Y-%m-%d %H:%M:%S') }}
+        {% elif '-' in s %}
           {{ as_timestamp(s) | timestamp_custom('%Y-%m-%d %H:%M:%S', default=s) }}
         {% elif s | int(0) > 100000000000 %}
           {{ (s | int / 1000) | timestamp_custom('%Y-%m-%d %H:%M:%S') }}
@@ -100,7 +104,9 @@ sequence:
 
       formatted_end_time: >-
         {% set s = end_time | default('') | string | trim %}
-        {% if '-' in s %}
+        {% if s == '' %}
+          {{ (today_at('11:00') + timedelta(days=1)) | timestamp_custom('%Y-%m-%d %H:%M:%S') }}
+        {% elif '-' in s %}
           {{ as_timestamp(s) | timestamp_custom('%Y-%m-%d %H:%M:%S', default=s) }}
         {% elif s | int(0) > 100000000000 %}
           {{ (s | int / 1000) | timestamp_custom('%Y-%m-%d %H:%M:%S') }}
@@ -209,9 +215,13 @@ sequence:
               Замков в очереди: **{{ total_locks }}**
               {{ lock_names | trim }}
 
-              ⏳ Замки обрабатываются по очереди (до 10 мин на каждый).
+              **Начало:** {{ formatted_start_time }}
+              **Окончание:** {{ formatted_end_time }}
+
+              ⏳ Замки обрабатываются по очереди: подключение обычно за 15–20 с
+              (максимум 2 мин на шаг).
               Шаги по каждому замку: чтение списка → создание кода → проверка.
-              💡 Нажмите на клавиатуру замка — замок подключится сразу.
+              💡 Нажмите на клавиатуру замка — подключится сразу.
 
   # ==========================================================
   # 4. СОЗДАНИЕ PIN-КОДА В КАЖДОМ ВЫБРАННОМ ЗАМКЕ
@@ -276,28 +286,35 @@ sequence:
                     ⚠️ Замок **unavailable** — нет BLE-соединения через ESP32 Proxy.
                     Замок будет пропущен.
                     {% else %}
-                    ⏳ Ожидание выхода замка в эфир (до 10 мин).
+                    ⏳ Ожидание объявления замка: обычно ~15–20 с, максимум 2 мин.
                     💡 Нажмите на клавиатуру замка — подключится сразу.
                     {% endif %}
 
-        # 4г. Пробуждение → запись → верификация
+        # 4г. Пробуждение: чтение списка ждёт объявления замка (timeout 120 с —
+        # при периоде объявлений 15–20 с это ~6–8 окон, хватает с запасом)
         - if:
             - condition: template
               value_template: "{{ not cur_skip }}"
           then:
-            # ШАГ 1: первое чтение прогревает GATT-сессию — add_passcode через 2 с
-            # переиспользует живое соединение.
             - action: ttlock_ble_passcode.get_passcodes
               continue_on_error: true
               data:
                 entity_id: "{{ cur_entity }}"
+                timeout: 120
               response_variable: wake_resp
 
-            # ШАГ 2: пауза для стабилизации GATT-сессии
+        # 4д. Запись и верификация — только если замок ответил на пробуждение
+        # (иначе не тратим ещё два долгих ожидания на недоступный замок)
+        - if:
+            - condition: template
+              value_template: "{{ not cur_skip and wake_resp is not none }}"
+          then:
+            # Пауза для стабилизации GATT-сессии: add_passcode переиспользует
+            # живое соединение после пробуждающего чтения.
             - delay:
                 seconds: 2
 
-            # ШАГ 3: запись PIN-кода
+            # Запись PIN-кода
             - action: ttlock_ble_passcode.add_passcode
               continue_on_error: true
               data:
@@ -306,19 +323,21 @@ sequence:
                 name: "{{ passcode_name }}"
                 start_time: "{{ formatted_start_time }}"
                 end_time: "{{ formatted_end_time }}"
+                timeout: 120
 
-            # ШАГ 4: пауза для обработки команды замком
+            # Пауза для обработки команды замком
             - delay:
                 seconds: 3
 
-            # ШАГ 5: верификация — читаем коды и ищем только что созданный
+            # Верификация — читаем коды и ищем только что созданный
             - action: ttlock_ble_passcode.get_passcodes
               continue_on_error: true
               data:
                 entity_id: "{{ cur_entity }}"
+                timeout: 120
               response_variable: resp
 
-        # 4д. Определение статуса текущего замка (гранулярно)
+        # 4е. Определение статуса текущего замка (гранулярно)
         - variables:
             cur_status: >-
               {% if cur_skip %}
@@ -344,7 +363,7 @@ sequence:
                 {{ '✅ Подтверждён' if ns.ok else '❌ Не создан — замок отклонил запись (PIN: только цифры, 4–9)' }}
               {% endif %}
 
-        # 4е. Накопление итога
+        # 4ж. Накопление итога
         - variables:
             results_md: >-
               {{ results_md ~ '\n* **' ~ cur_name ~ ':** ' ~ (cur_status | trim) }}
