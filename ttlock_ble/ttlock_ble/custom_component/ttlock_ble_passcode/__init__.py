@@ -1224,7 +1224,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
     integration_version = "unknown"
     try:
-        integration_version = hass.data["loader"].async_get_integration(DOMAIN).version
+        from homeassistant.loader import async_get_integration  # noqa: PLC0415
+
+        integration_version = (await async_get_integration(hass, DOMAIN)).version
     except Exception:  # noqa: BLE001
         pass
     _LOGGER.info(
