@@ -293,3 +293,7 @@ This means that if Random Timed Passcodes were created via the TTLock app before
   (advertising after a keypad/sensor touch). Touch the lock's keypad and retry.
   The detailed reason is in the HA log (`get_passcodes: BLE error` /
   `No BLE connection for ...`).
+- **A dormant lock may not advertise for minutes** — the advertising period is
+  irregular and depends on the lock's state (the component log shows an estimate:
+  “Период рекламы … медиана ~X с”). Touch the lock's keypad during the wait:
+  it immediately emits a burst of advertisements and connects.
