@@ -115,7 +115,11 @@ sequence:
             {{ ns.codes | to_json }}
 
       - variables:
-          codes_list: "{{ expired_codes_json | from_json }}"
+          # ВАЖНО: expired_codes_json уже является нативным списком после
+          # literal_eval (строка «["1423"]» парсится HA в список) —
+          # промежуточный from_json здесь НЕ нужен и вызывает ошибку
+          # «from_json got invalid input» (json.loads не принимает список).
+          codes_list: "{{ expired_codes_json }}"
           codes_count: "{{ codes_list | length }}"
 
       # Нет истёкших кодов

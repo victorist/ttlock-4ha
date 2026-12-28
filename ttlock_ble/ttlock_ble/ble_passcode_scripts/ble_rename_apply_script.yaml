@@ -34,10 +34,14 @@ sequence:
       pin_val: "{{ passcode | default('') | string | trim }}"
       new_name_val: "{{ new_name | default('') | string | trim }}"
 
-  # 2. Валидация имени (непустое, 1-64 знака)
+  # 2. Валидация имени (непустое, 1-64 знака); pin_val/new_name_val могут быть
+  #    int после нативного разбора HA (числовой PIN) — поэтому | string везде.
   - if:
       - condition: template
-        value_template: "{{ pin_val | length == 0 or new_name_val | length == 0 or new_name_val | length > 64 }}"
+        value_template: >-
+          {{ (pin_val | string | length) == 0
+             or (new_name_val | string | length) == 0
+             or (new_name_val | string | length) > 64 }}
     then:
       - if:
           - condition: template
