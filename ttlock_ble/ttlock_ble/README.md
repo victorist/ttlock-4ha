@@ -138,6 +138,14 @@ ttlock_ble_primenit_pereimenovanie:
 
 Добавь карточки из файлов `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml`, `ble_rename_card.yaml` через Lovelace Dashboard → Edit → Add Card → Manual.
 
+> ⚠️ **«Визуальный редактор не поддерживается»** при открытии карточки — это
+> ожидаемо и не ошибка: карточки используют кастомное действие
+> `fire-dom-event` из Browser Mod (встроенный редактор HA знает только
+> стандартные действия: toggle/more-info/call-service/navigate/…).
+> Карточки полностью работоспособны — редактируй и сохраняй их
+> **в YAML-редакторе**. Не переключайся в визуальный редактор: HA при
+> этом может потерять блоки `browser_mod` / `fire-dom-event` и сломать карточки.
+
 ## Создание PIN-кода в нескольких замках
 
 Карточка **«Управление PIN-кодом TTLock BLE»** (`ble_card.yaml`) позволяет выбрать

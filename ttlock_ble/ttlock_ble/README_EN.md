@@ -139,6 +139,14 @@ Reload the scripts: **Developer Tools → YAML → Reload scripts**.
 
 Add the cards from the `ble_card.yaml`, `ble_passcodes_card.yaml`, `ble_delete_card.yaml`, `ble_rename_card.yaml` files via Lovelace Dashboard → Edit → Add Card → Manual.
 
+> ⚠️ **“Visual editor not supported”** when opening a card is expected and
+> not an error: the cards use the custom `fire-dom-event` action from
+> Browser Mod (the built-in HA editor only knows standard actions:
+> toggle/more-info/call-service/navigate/…). The cards are fully functional —
+> edit and save them **in the YAML editor**. Do not switch to the visual
+> editor: HA may then drop the `browser_mod` / `fire-dom-event` blocks
+> and break the cards.
+
 ## Creating a PIN code in multiple locks
 
 The **“TTLock BLE PIN code management”** card (`ble_card.yaml`) lets you select
