@@ -102,3 +102,42 @@ delete_passcode:
           step: 1
           unit_of_measurement: "с"
           mode: box
+
+set_passcode_name:
+  name: "Задать имя PIN-кода"
+  description: >
+    Задает или изменяет имя существующего PIN-кода. Замок имена не хранит —
+    имя записывается в text-сущность интеграции ttlock_ble и хранится в HA.
+    Для кодов, созданных в облачном приложении, сверьте имя вручную
+    и задайте его здесь.
+  target:
+    entity:
+      integration: ttlock_ble
+      domain: lock
+  fields:
+    passcode:
+      name: "PIN-код"
+      description: "Код, которому задается имя (цифры)"
+      required: true
+      example: "123456"
+      selector:
+        text:
+    name:
+      name: "Имя"
+      description: "Новое имя кода (1-64 знака). Сверьте с облачным значением в приложении TTLock."
+      required: true
+      example: "Квартира 101"
+      selector:
+        text:
+    timeout:
+      name: "Ожидание"
+      description: "Сколько секунд ждать появления text-сущности кода (10-600). По умолчанию 60."
+      required: false
+      example: 60
+      selector:
+        number:
+          min: 10
+          max: 600
+          step: 1
+          unit_of_measurement: "с"
+          mode: box

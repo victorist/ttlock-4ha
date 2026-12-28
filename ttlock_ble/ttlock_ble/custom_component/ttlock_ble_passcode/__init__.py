@@ -54,6 +54,7 @@ _LOGGER = logging.getLogger(__name__)
 SERVICE_ADD_PASSCODE = "add_passcode"
 SERVICE_GET_PASSCODES = "get_passcodes"
 SERVICE_DELETE_PASSCODE = "delete_passcode"
+SERVICE_SET_PASSCODE_NAME = "set_passcode_name"
 
 # Состояния, в которых замок считается «спящим» (не в эфире).
 SLEEP_STATES = ("unknown", "unavailable")
@@ -111,6 +112,17 @@ SCHEMA_DELETE_PASSCODE = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_ids,
         vol.Required("passcode"): vol.All(vol.Coerce(str), vol.Length(min=4, max=9)),
+        vol.Optional("timeout"): _TIMEOUT_FIELD,
+    }
+)
+
+SCHEMA_SET_PASSCODE_NAME = vol.Schema(
+    {
+        vol.Required("entity_id"): cv.entity_ids,
+        vol.Required("passcode"): vol.All(vol.Coerce(str), vol.Length(min=4, max=9)),
+        # Имя живёт только в HA (text-сущность ttlock_ble) — 1..64 знаков
+        vol.Required("name"): vol.All(vol.Coerce(str), vol.Length(min=1, max=64)),
+        # Секунды ожидания появления text-сущности кода (10-600)
         vol.Optional("timeout"): _TIMEOUT_FIELD,
     }
 )
@@ -249,13 +261,15 @@ async def _async_save_passcode_name_when_known(
     name: str,
     attempts: int = 12,
     delay: float = 5.0,
-) -> None:
+) -> str | None:
     """Сохранить имя нового кода в text-сущности ttlock_ble.
 
     Сущность появляется не мгновенно: интеграция узнаёт код из журнала
     операций, который она читает сразу после команды записи, — поэтому
     ждём её появления (до attempts*delay секунд), затем пишем имя через
     сервис text.set_value.
+
+    Возвращает entity_id text-сущности или None, если сохранить не удалось.
     """
     lock_mac = _entity_lock_mac(hass, entity_id)
     for _ in range(attempts):
@@ -273,18 +287,19 @@ async def _async_save_passcode_name_when_known(
                     "Не удалось сохранить имя '%s' для PIN %s: %s",
                     name, passcode, exc,
                 )
-                return
+                return None
             _LOGGER.info(
                 "Имя '%s' сохранено для PIN %s (сущность %s)",
                 name, passcode, target,
             )
-            return
+            return target
         await asyncio.sleep(delay)
     _LOGGER.warning(
         "text-сущность имени для PIN %s не появилась за %d с — "
         "имя '%s' не сохранено",
         passcode, int(attempts * delay), name,
     )
+    return None
 
 
 def _all_known_locks(hass: HomeAssistant) -> list[str]:
@@ -1095,6 +1110,44 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
         return {"success": True, "passcode": passcode, "entity_id": entity_ids}
 
+    async def handle_set_passcode_name(call: ServiceCall) -> dict:
+        """Задать/изменить имя существующего PIN-кода.
+
+        Замок имена не хранит: имя живёт в text-сущности интеграции
+        ttlock_ble (unique_id = f"{lockMac}_passcode_{digest}"). Сервис
+        находит сущность по значению кода и пишет имя через text.set_value,
+        при необходимости ожидая её появления (интеграция узнаёт коды из
+        журнала операций и облачной синхронизации).
+        """
+        data = SCHEMA_SET_PASSCODE_NAME(dict(call.data))
+        entity_ids = data["entity_id"]
+        passcode = data["passcode"]
+        name = data["name"]
+        wait = float(data.get("timeout") or 60)
+        attempts = max(1, int(wait / 5.0))
+
+        _LOGGER.debug(
+            "set_passcode_name: entities=%s code=%s name=%r wait=%.0f с",
+            entity_ids, passcode, name, wait,
+        )
+
+        results = []
+        for entity_id in entity_ids:
+            # Валидация принадлежности сущности к ttlock_ble — сразу, без очереди.
+            _get_connection(hass, entity_id)
+            saved = await _async_save_passcode_name_when_known(
+                hass, entity_id, passcode, name, attempts=attempts
+            )
+            if saved is None:
+                raise HomeAssistantError(
+                    f"text-сущность имени для PIN {passcode} не найдена и не "
+                    f"появилась за {int(wait)} с — код ещё не известен "
+                    f"интеграции ttlock_ble. Считайте список кодов и повторите."
+                )
+            results.append({"entity_id": entity_id, "name_entity_id": saved})
+
+        return {"success": True, "passcode": passcode, "name": name, "results": results}
+
     # --- Регистрация сервисов ---
     hass.services.async_register(
         DOMAIN,
@@ -1115,6 +1168,13 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         SERVICE_DELETE_PASSCODE,
         handle_delete_passcode,
         schema=SCHEMA_DELETE_PASSCODE,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_PASSCODE_NAME,
+        handle_set_passcode_name,
+        schema=SCHEMA_SET_PASSCODE_NAME,
         supports_response=SupportsResponse.OPTIONAL,
     )
 
