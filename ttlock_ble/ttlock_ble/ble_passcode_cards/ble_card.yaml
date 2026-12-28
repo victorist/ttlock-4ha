@@ -29,7 +29,7 @@ tap_action:
             text:
 
         - name: passcode
-          label: "PIN-код"
+          label: "PIN-код (только цифры, 4–9)"
           selector:
             text:
 

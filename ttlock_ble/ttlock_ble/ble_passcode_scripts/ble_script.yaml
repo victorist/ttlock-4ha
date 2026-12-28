@@ -134,6 +134,52 @@ sequence:
         error: false
 
   # ==========================================================
+  # 2а. ВАЛИДАЦИЯ ВВОДА (до любых BLE-вызовов)
+  # PIN: только цифры, 4–9 знаков; начало раньше окончания
+  # ==========================================================
+  - variables:
+      validation_error: >-
+        {% set errors = [] %}
+        {% set pin_digits_ok = target_pin | reject('in', '0123456789') | list | length == 0 %}
+        {% if (target_pin | length) < 4 or (target_pin | length) > 9 or not pin_digits_ok %}
+          {% do errors.append('PIN-код должен состоять только из цифр, 4–9 знаков (введено: «' ~ target_pin ~ '»)') %}
+        {% endif %}
+        {% if (formatted_start_time | length) == 0 or (formatted_end_time | length) == 0 %}
+          {% do errors.append('Не удалось распознать дату начала или окончания') %}
+        {% elif formatted_start_time >= formatted_end_time %}
+          {% do errors.append('Дата и время начала должны быть раньше окончания') %}
+        {% endif %}
+        {{ errors | join('; ') }}
+
+  - if:
+      - condition: template
+        value_template: "{{ validation_error | length > 0 }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ bid | length > 0 }}"
+        then:
+          - action: browser_mod.popup
+            data:
+              browser_id: "{{ bid }}"
+              title: "⚠️ Проверьте ввод"
+              adaptive: true
+              content:
+                type: markdown
+                content: |
+                  ### ⚠️ Некорректные данные — создание отменено
+
+                  {{ validation_error }}
+
+                  **PIN:** `{{ target_pin }}` | **Имя:** {{ passcode_name }}
+
+                  **Начало:** {{ formatted_start_time }}
+                  **Окончание:** {{ formatted_end_time }}
+
+      - stop: "{{ validation_error }}"
+        error: false
+
+  # ==========================================================
   # 3. СТАРТОВОЕ СООБЩЕНИЕ
   # ==========================================================
   - if:
@@ -165,10 +211,13 @@ sequence:
   - repeat:
       for_each: "{{ lock_list }}"
       sequence:
-        # 4а. Переменные текущего замка
+        # 4а. Переменные текущего замка; resp/wake_resp сбрасываем в null,
+        # чтобы ответы предыдущего замка не «протекали» в статус текущего
         - variables:
             cur_entity: "{{ repeat.item }}"
             cur_name: "{{ state_attr(repeat.item, 'friendly_name') | default(repeat.item) }}"
+            wake_resp: null
+            resp: null
             # Замок пропускаем только если он явно недоступен (unavailable).
             # Состояние 'unknown' означает что замок спит — попробуем пробудить через BLE.
             cur_skip: "{{ states(repeat.item) in ['unavailable'] }}"
@@ -261,28 +310,30 @@ sequence:
                 entity_id: "{{ cur_entity }}"
               response_variable: resp
 
-        # 4д. Определение статуса текущего замка
+        # 4д. Определение статуса текущего замка (гранулярно)
         - variables:
             cur_status: >-
               {% if cur_skip %}
                 ⚠️ Замок недоступен
+              {% elif wake_resp is none %}
+                ⚠️ Нет связи с замком (BLE)
+              {% elif resp is none or resp is not mapping %}
+                ⚠️ Проверка не удалась (BLE)
               {% else %}
                 {% set ns = namespace(ok=false) %}
-                {% if resp is defined and resp is mapping %}
-                  {% set codes = resp.get('passcodes', []) %}
-                  {% for item in codes %}
-                    {% if item is mapping %}
-                      {% if item.get('passcode') | string == (target_pin | string)
-                         or item.get('new_passcode') | string == (target_pin | string) %}
-                        {% set ns.ok = true %}
-                      {% endif %}
+                {% set codes = resp.get('passcodes', []) %}
+                {% for item in codes %}
+                  {% if item is mapping %}
+                    {% if item.get('passcode') | string == (target_pin | string)
+                       or item.get('new_passcode') | string == (target_pin | string) %}
+                      {% set ns.ok = true %}
                     {% endif %}
-                  {% endfor %}
-                  {% if not ns.ok and (target_pin | string) in (resp | string) %}
-                    {% set ns.ok = true %}
                   {% endif %}
+                {% endfor %}
+                {% if not ns.ok and (target_pin | string) in (resp | string) %}
+                  {% set ns.ok = true %}
                 {% endif %}
-                {{ '✅ Подтверждён' if ns.ok else '❌ Не создан' }}
+                {{ '✅ Подтверждён' if ns.ok else '❌ Не создан — замок отклонил запись (PIN: только цифры, 4–9)' }}
               {% endif %}
 
         # 4е. Накопление итога

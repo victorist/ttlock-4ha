@@ -130,6 +130,17 @@ The `ble_script.yaml` script (`sozdat_pin_kod_ttlock_ble`):
 - locks with the `unavailable` state are skipped and marked in the summary report;
 - when finished, it shows a summary result (popup + persistent notification).
 
+PIN format: **digits only, 4–9 characters**. The script validates the PIN and the dates
+(start must be earlier than the end) **before** touching the locks — the BLE cycle is not
+started on invalid input. Statuses in the summary report:
+
+- `✅ Подтверждён` (confirmed) — the code was found in the lock's memory after writing;
+- `❌ Не создан` (not created) — the lock responded but the code is missing (write rejected);
+- `⚠️ Нет связи с замком (BLE)` (no connection) — the lock did not answer even the wake-up read;
+- `⚠️ Проверка не удалась (BLE)` (verification failed) — the write was sent but the
+  follow-up read failed;
+- `⚠️ Замок недоступен` (unavailable) — the entity is `unavailable`, the lock is skipped.
+
 > ⚠️ The previous logic that automatically duplicated the code into “related”
 > locks (entrance 1 / entrance 2 / gate — by lock name) has been removed.
 > If the code is also needed in the neighbouring locks — just select them
