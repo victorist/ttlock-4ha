@@ -155,6 +155,13 @@ sequence:
           browser_id: "{{ bid }}"
           title: "🔑 PIN-коды BLE: {{ selected_name }}"
           adaptive: true
+          left_button: "🗑️ Выбрать вручную…"
+          left_button_appearance: outlined
+          left_button_action:
+            action: script.ttlock_ble_vybor_pin_dlya_udaleniya
+            data:
+              lock_entity: "{{ lock_entity }}"
+              browser_id: "{{ bid }}"
           right_button: "🗑️ Удалить истёкшие ({{ expired_count }})"
           right_button_variant: danger
           right_button_action:
@@ -166,11 +173,29 @@ sequence:
     else:
       - if:
           - condition: template
-            value_template: "{{ bid | length > 0 }}"
+            value_template: "{{ bid | length > 0 and got_response }}"
         then:
           - action: browser_mod.popup
             data:
               browser_id: "{{ bid }}"
-              title: "{{ '🔑 PIN-коды BLE: ' ~ selected_name if got_response else '⚠️ BLE недоступен: ' ~ selected_name }}"
+              title: "🔑 PIN-коды BLE: {{ selected_name }}"
+              adaptive: true
+              right_button: "🗑️ Выбрать для удаления…"
+              right_button_variant: danger
+              right_button_appearance: filled
+              right_button_action:
+                action: script.ttlock_ble_vybor_pin_dlya_udaleniya
+                data:
+                  lock_entity: "{{ lock_entity }}"
+                  browser_id: "{{ bid }}"
+              content: "{{ table_html }}"
+      - if:
+          - condition: template
+            value_template: "{{ bid | length > 0 and not got_response }}"
+        then:
+          - action: browser_mod.popup
+            data:
+              browser_id: "{{ bid }}"
+              title: "⚠️ BLE недоступен: {{ selected_name }}"
               adaptive: true
               content: "{{ table_html }}"

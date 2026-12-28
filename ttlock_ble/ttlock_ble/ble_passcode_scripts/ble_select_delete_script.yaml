@@ -1,0 +1,176 @@
+alias: "TTLock BLE — Выбрать PIN для удаления"
+description: >-
+  Показывает popup с multi-select списком PIN-кодов замка и передаёт
+  выбранные коды (не только истёкшие) в скрипт
+  ttlock_ble_udalit_vybrannye_pin_kody.
+
+fields:
+  lock_entity:
+    name: "Замок"
+    required: true
+    selector:
+      entity:
+        filter:
+          - integration: ttlock_ble
+            domain: lock
+  browser_id:
+    name: "Browser ID"
+    required: false
+    selector:
+      text:
+
+sequence:
+  # 1. Переменные
+  - variables:
+      bid: "{{ browser_id | default('') }}"
+      now_ts: "{{ now().timestamp() }}"
+
+  # 2. Popup «подключение...»
+  - if:
+      - condition: template
+        value_template: "{{ bid | length > 0 }}"
+    then:
+      - action: browser_mod.popup
+        data:
+          browser_id: "{{ bid }}"
+          title: "⏳ TTLock BLE — подключение..."
+          adaptive: true
+          content:
+            type: markdown
+            content: |
+              ### 📡 {{ state_attr(lock_entity, 'friendly_name') | default(lock_entity) }}
+
+              ⏳ Читаем список PIN-кодов (обычно ~15–20 с, максимум 2 мин).
+              💡 Нажмите на клавиатуру замка — подключится сразу.
+
+  # 3. Чтение списка PIN-кодов
+  - action: ttlock_ble_passcode.get_passcodes
+    continue_on_error: true
+    data:
+      entity_id: "{{ lock_entity }}"
+      timeout: 120
+    response_variable: resp
+
+  # 4. Анализ ответа и сборка опций multi-select (без list.append — песочница)
+  - variables:
+      got_response: >-
+        {{ resp is defined and resp is mapping and 'passcodes' in resp }}
+      options_list: >-
+        {% if resp is not defined or resp is not mapping %}
+          {{ [] }}
+        {% else %}
+          {% set ns = namespace(opts=[]) %}
+          {% for item in resp.get('passcodes', []) %}
+            {% if item is mapping %}
+              {% set p_code = item.get('passcode') or item.get('new_passcode') %}
+              {% if p_code %}
+                {% set p_name = item.get('name', '') %}
+                {% set p_type = item.get('type', '') %}
+                {% set end_val = item.get('end_date', '') | string %}
+                {% set is_perm = (p_type == 'permanent' or end_val.startswith('1970') or not end_val or end_val == 'None') %}
+                {% set p_expired = not is_perm and as_timestamp(end_val, 0) > 0 and as_timestamp(end_val, 0) < now_ts %}
+                {% if is_perm %}
+                  {% set end_str = 'Постоянный' %}
+                {% else %}
+                  {% set end_str = as_timestamp(end_val) | timestamp_custom('%d.%m.%Y', default=end_val) %}
+                {% endif %}
+                {% set label = p_code ~ ' — ' ~ (p_name if p_name else '(без имени)') ~ ' | ' ~ end_str ~ (' | ⛔ ИСТЁК' if p_expired else '') %}
+                {% set ns.opts = ns.opts + [dict(value=p_code | string, label=label)] %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+          {{ ns.opts }}
+        {% endif %}
+      options_count: "{{ options_list | length }}"
+
+  # 5. Нет ответа от замка
+  - if:
+      - condition: template
+        value_template: "{{ not got_response }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ bid | length > 0 }}"
+        then:
+          - action: browser_mod.close_popup
+            data:
+              browser_id: "{{ bid }}"
+            continue_on_error: true
+          - delay:
+              milliseconds: 300
+          - action: browser_mod.popup
+            data:
+              browser_id: "{{ bid }}"
+              title: "⚠️ BLE недоступен"
+              adaptive: true
+              content:
+                type: markdown
+                content: |
+                  ### ⚠️ Нет ответа от замка
+
+                  Не удалось получить список PIN-кодов через BLE.
+                  Возможные причины:
+                  - ESP32 BLE Proxy вне зоны видимости замка
+                  - Нет Admin Key для этого замка
+                  - Таймаут BLE-соединения
+
+                  Состояние в HA: **{{ states(lock_entity) }}**
+      - stop: "Нет ответа от замка"
+        error: false
+
+  # 6. В памяти замка нет кодов
+  - if:
+      - condition: template
+        value_template: "{{ options_count | int == 0 }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ bid | length > 0 }}"
+        then:
+          - action: browser_mod.popup
+            data:
+              browser_id: "{{ bid }}"
+              title: "🔑 PIN-коды не найдены"
+              adaptive: true
+              content:
+                type: markdown
+                content: |
+                  ### 🔑 В памяти замка нет PIN-кодов
+
+                  Удалять нечего.
+      - stop: "В памяти замка нет PIN-кодов"
+        error: false
+
+  # 7. Popup выбора (закрываем предыдущий, чтобы не наслаивались)
+  - if:
+      - condition: template
+        value_template: "{{ bid | length > 0 }}"
+    then:
+      - action: browser_mod.close_popup
+        data:
+          browser_id: "{{ bid }}"
+        continue_on_error: true
+      - delay:
+          milliseconds: 300
+      - action: browser_mod.popup
+        data:
+          browser_id: "{{ bid }}"
+          title: "🗑️ Выбор PIN для удаления"
+          adaptive: true
+          content:
+            - name: pin_codes
+              label: "Выберите один или несколько PIN-кодов"
+              selector:
+                select:
+                  multiple: true
+                  options: "{{ options_list }}"
+          left_button: "Отмена"
+          left_button_appearance: outlined
+          right_button: "🗑️ Удалить выбранные"
+          right_button_variant: danger
+          right_button_appearance: filled
+          right_button_action:
+            action: script.ttlock_ble_udalit_vybrannye_pin_kody
+            data:
+              lock_entity: "{{ lock_entity }}"
+              browser_id: "{{ bid }}"

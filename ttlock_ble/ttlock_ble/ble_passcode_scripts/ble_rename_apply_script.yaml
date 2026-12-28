@@ -1,0 +1,129 @@
+alias: "TTLock BLE — Применить переименование PIN"
+description: >-
+  Вызывает сервис ttlock_ble_passcode.set_passcode_name для выбранного кода,
+  показывает результат и обновляет список PIN-кодов. Вызывается из popup
+  переименования (ttlock_ble_pereimenovat_pin).
+
+fields:
+  lock_entity:
+    name: "Замок"
+    required: true
+    selector:
+      entity:
+        filter:
+          - integration: ttlock_ble
+            domain: lock
+  passcode:
+    name: "PIN-код"
+    required: true
+    # Без selector: значение приходит из формы переименования (строка).
+  new_name:
+    name: "Новое имя"
+    required: false
+    # Без selector: строка; пустое значение обрабатывается скриптом.
+  browser_id:
+    name: "Browser ID"
+    required: false
+    selector:
+      text:
+
+sequence:
+  # 1. Переменные
+  - variables:
+      bid: "{{ browser_id | default('') }}"
+      pin_val: "{{ passcode | default('') | string | trim }}"
+      new_name_val: "{{ new_name | default('') | string | trim }}"
+
+  # 2. Валидация имени (непустое, 1-64 знака)
+  - if:
+      - condition: template
+        value_template: "{{ pin_val | length == 0 or new_name_val | length == 0 or new_name_val | length > 64 }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ bid | length > 0 }}"
+        then:
+          - action: browser_mod.popup
+            data:
+              browser_id: "{{ bid }}"
+              title: "⚠️ Проверьте ввод"
+              adaptive: true
+              content:
+                type: markdown
+                content: |
+                  ### ⚠️ Имя не задано
+
+                  Укажите PIN-код и непустое имя (до 64 знаков).
+      - stop: "Не задан PIN или новое имя"
+        error: false
+
+  # 3. Popup «переименование...»
+  - if:
+      - condition: template
+        value_template: "{{ bid | length > 0 }}"
+    then:
+      - action: browser_mod.popup
+        data:
+          browser_id: "{{ bid }}"
+          title: "✏️ TTLock BLE — переименование"
+          adaptive: true
+          content:
+            type: markdown
+            content: |
+              ### ✏️ PIN {{ pin_val }}
+
+              Новое имя: **{{ new_name_val }}**
+
+              ⏳ Ждём появления text-сущности кода (до 60 с).
+              Имя хранится только в HA — замок имена не принимает.
+
+  # 4. Применение: сервис компонента
+  - action: ttlock_ble_passcode.set_passcode_name
+    continue_on_error: true
+    data:
+      entity_id: "{{ lock_entity }}"
+      passcode: "{{ pin_val }}"
+      name: "{{ new_name_val }}"
+      timeout: 60
+    response_variable: rn_resp
+
+  # 5. Анализ результата
+  - variables:
+      rn_ok: "{{ rn_resp is defined and rn_resp is not none }}"
+
+  # 6. Результат
+  - if:
+      - condition: template
+        value_template: "{{ bid | length > 0 }}"
+    then:
+      - action: browser_mod.close_popup
+        data:
+          browser_id: "{{ bid }}"
+        continue_on_error: true
+      - delay:
+          milliseconds: 300
+      - action: browser_mod.popup
+        data:
+          browser_id: "{{ bid }}"
+          title: "{{ '✅ Переименовано' if rn_ok else '❌ Не удалось переименовать' }}"
+          adaptive: true
+          content:
+            type: markdown
+            content: |
+              {% if rn_ok %}
+              ### ✅ PIN {{ pin_val }} переименован
+
+              Новое имя: **{{ new_name_val }}**
+              {% else %}
+              ### ❌ Не удалось задать имя для PIN {{ pin_val }}
+
+              Возможная причина: код ещё не известен интеграции ttlock_ble
+              (text-сущность не появилась). Считайте список PIN-кодов этим
+              замком и повторите через минуту.
+              {% endif %}
+
+  # 7. Обновляем список PIN-кодов
+  - action: script.ttlock_ble_pokazat_spisok_pin_kodov
+    data:
+      lock_entity: "{{ lock_entity }}"
+      browser_id: "{{ bid if bid | length > 0 else omit }}"

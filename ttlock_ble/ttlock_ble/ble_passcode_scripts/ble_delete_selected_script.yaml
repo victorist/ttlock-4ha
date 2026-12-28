@@ -1,0 +1,159 @@
+alias: "TTLock BLE — Удалить выбранные PIN-коды"
+description: >-
+  Удаляет выбранные (не только истёкшие) PIN-коды из замка через BLE,
+  показывает прогресс и итог, затем обновляет список.
+
+fields:
+  lock_entity:
+    name: "Замок"
+    required: true
+    selector:
+      entity:
+        filter:
+          - integration: ttlock_ble
+            domain: lock
+  pin_codes:
+    name: "PIN-коды для удаления"
+    required: false
+    # Без selector: из popup приходит список строк,
+    # из YAML — список или одна строка.
+  browser_id:
+    name: "Browser ID"
+    required: false
+    selector:
+      text:
+
+sequence:
+  # 1. Переменные: нормализация списка кодов
+  - variables:
+      bid: "{{ browser_id | default('') }}"
+      codes: >-
+        {% if pin_codes is not defined or pin_codes is none or pin_codes | length == 0 %}
+          {{ [] }}
+        {% elif pin_codes is string %}
+          {{ [pin_codes] }}
+        {% else %}
+          {{ pin_codes | list | unique | list }}
+        {% endif %}
+      total: "{{ codes | length }}"
+      ok_count: 0
+      fail_count: 0
+      ok_list: ""
+      fail_list: ""
+
+  # 2. Ничего не выбрано
+  - if:
+      - condition: template
+        value_template: "{{ total | int == 0 }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ bid | length > 0 }}"
+        then:
+          - action: browser_mod.popup
+            data:
+              browser_id: "{{ bid }}"
+              title: "🗑️ Ничего не выбрано"
+              adaptive: true
+              content:
+                type: markdown
+                content: |
+                  ### 🗑️ PIN-коды для удаления не выбраны
+
+                  Откройте список PIN-кодов и выберите коды вручную.
+      - stop: "PIN-коды для удаления не выбраны"
+        error: false
+
+  # 3. Popup «удаление...»
+  - if:
+      - condition: template
+        value_template: "{{ bid | length > 0 }}"
+    then:
+      - action: browser_mod.popup
+        data:
+          browser_id: "{{ bid }}"
+          title: "🗑️ TTLock BLE — удаление {{ total }} шт."
+          adaptive: true
+          content:
+            type: markdown
+            content: |
+              ### 🗑️ {{ state_attr(lock_entity, 'friendly_name') | default(lock_entity) }}
+
+              К удалению (**{{ total }}**): {{ codes | join(', ') }}
+
+              ⏳ Каждый код удаляется через BLE (до 2 мин на код).
+              💡 Нажмите на клавиатуру замка — подключится сразу.
+
+  # 4. Цикл удаления
+  - repeat:
+      for_each: "{{ codes }}"
+      sequence:
+        - action: ttlock_ble_passcode.delete_passcode
+          continue_on_error: true
+          data:
+            entity_id: "{{ lock_entity }}"
+            passcode: "{{ repeat.item }}"
+            timeout: 120
+          response_variable: del_resp
+        - variables:
+            del_ok: "{{ del_resp is defined and del_resp is not none }}"
+            ok_count: "{{ ok_count + (1 if del_ok else 0) }}"
+            fail_count: "{{ fail_count + (0 if del_ok else 1) }}"
+            ok_list: "{{ (ok_list ~ '\n✅ ' ~ repeat.item) if del_ok else ok_list }}"
+            fail_list: "{{ (fail_list ~ '\n❌ ' ~ repeat.item) if not del_ok else fail_list }}"
+        - if:
+            - condition: template
+              value_template: "{{ bid | length > 0 }}"
+          then:
+            - action: browser_mod.popup
+              data:
+                browser_id: "{{ bid }}"
+                title: "🗑️ TTLock BLE — удаление {{ repeat.index }}/{{ total }}"
+                adaptive: true
+                content:
+                  type: markdown
+                  content: |
+                    {{ '✅' if del_ok else '❌' }} **{{ repeat.item }}** — {{ 'удалён' if del_ok else 'ошибка удаления' }}
+
+                    Успешно: **{{ ok_count }}** | Ошибок: **{{ fail_count }}**
+                    ⏳ Осталось: **{{ total - repeat.index }}**
+
+  # 5. Итог: уведомление + popup
+  - delay:
+      seconds: 2
+
+  - action: persistent_notification.create
+    data:
+      notification_id: "ttlock_ble_delete_selected_result"
+      title: "TTLock BLE — удаление выбранных PIN"
+      message: |
+        Успешно удалено: {{ ok_count }} из {{ total }}
+        {{ ok_list }}
+        Ошибок: {{ fail_count }}
+        {{ fail_list }}
+
+  - if:
+      - condition: template
+        value_template: "{{ bid | length > 0 }}"
+    then:
+      - action: browser_mod.popup
+        data:
+          browser_id: "{{ bid }}"
+          title: "🏁 Удаление завершено"
+          adaptive: true
+          content:
+            type: markdown
+            content: |
+              ### 🏁 Итог удаления
+
+              Успешно удалено: **{{ ok_count }}** из **{{ total }}**
+              {{ ok_list }}
+
+              Ошибок: **{{ fail_count }}**
+              {{ fail_list }}
+
+  # 6. Обновляем список PIN-кодов
+  - action: script.ttlock_ble_pokazat_spisok_pin_kodov
+    data:
+      lock_entity: "{{ lock_entity }}"
+      browser_id: "{{ bid if bid | length > 0 else omit }}"
