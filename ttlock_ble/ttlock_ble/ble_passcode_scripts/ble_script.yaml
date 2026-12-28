@@ -29,8 +29,10 @@ fields:
 
   # ВАЖНО: без selector! Browser Mod передаёт цифровое значение как число (int),
   # а HA валидирует поля скрипта по selector'ам (text => str) и падает
-  # с "expected str at 'passcode'". Преобразование в строку выполняется
-  # ниже в переменной target_pin: "{{ passcode | string }}".
+  # с "expected str at 'passcode'".
+  # Строковое значение формируется ниже в target_pin через | string | to_json:
+  # голый "{{ passcode | string }}" недостаточно — HA делает literal_eval
+  # результата рендера, и "1920" снова превращается в int.
   passcode:
     name: "PIN-код"
     required: true
@@ -76,7 +78,11 @@ sequence:
 
       bid: "{{ browser_id | default('') }}"
 
-      target_pin: "{{ passcode | string }}"
+      # to_json ОБЯЗАТЕЛЕН: HA приводит результат рендера переменной к нативному
+      # типу через ast.literal_eval — строка «1920» стала бы int, и перебор
+      # значения в валидации падал с «TypeError: 'int' object is not iterable».
+      # to_json даёт «"1920"» -> literal_eval -> настоящая строка.
+      target_pin: "{{ (passcode | default('')) | string | trim | to_json }}"
 
       # Коррекция дат: миллисекунды из Browser Mod -> строка YYYY-MM-DD HH:MM:SS
       formatted_start_time: >-
@@ -140,9 +146,10 @@ sequence:
   - variables:
       validation_error: >-
         {% set errors = [] %}
-        {% set pin_digits_ok = target_pin | reject('in', '0123456789') | list | length == 0 %}
-        {% if (target_pin | length) < 4 or (target_pin | length) > 9 or not pin_digits_ok %}
-          {% do errors.append('PIN-код должен состоять только из цифр, 4–9 знаков (введено: «' ~ target_pin ~ '»)') %}
+        {% set pin_val = target_pin | string %}
+        {% set pin_digits_ok = pin_val | reject('in', '0123456789') | list | length == 0 %}
+        {% if (pin_val | length) < 4 or (pin_val | length) > 9 or not pin_digits_ok %}
+          {% do errors.append('PIN-код должен состоять только из цифр, 4–9 знаков (введено: «' ~ pin_val ~ '»)') %}
         {% endif %}
         {% if (formatted_start_time | length) == 0 or (formatted_end_time | length) == 0 %}
           {% do errors.append('Не удалось распознать дату начала или окончания') %}

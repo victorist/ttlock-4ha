@@ -183,6 +183,10 @@ This means that if Random Timed Passcodes were created via the TTLock app before
   the `passcode` field in `ble_script.yaml` is intentionally declared **without** a
   `selector` (HA validates script fields against selectors), and the component
   uses `vol.Coerce(str)`.
+- **"TypeError: 'int' object is not iterable"** — a numeric PIN is sent by the browser as
+  a number, and HA runs `ast.literal_eval` on rendered variables: "1920" becomes an `int`
+  again, and any template iterating the value crashes. `target_pin` in `ble_script.yaml`
+  is therefore built as `| string | to_json` — it stays a real string after `literal_eval`.
 - **"No response from the lock" / "BLE unavailable"** — a TTLock cannot be woken up
   by a BLE request: the lock only accepts a GATT connection while it is active
   (advertising after a keypad/sensor touch). Touch the lock's keypad and retry.
