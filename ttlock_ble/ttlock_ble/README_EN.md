@@ -171,7 +171,8 @@ started on invalid input. Statuses in the summary report:
 
 - `✅ Подтверждён` (confirmed) — the code was found in the lock's memory after writing;
 - `❌ Не создан` (not created) — the lock responded but the code is missing (write rejected);
-- `⚠️ Нет связи с замком (BLE)` (no connection) — the lock did not answer even the wake-up read;
+- `⚠️ Нет связи с замком (BLE)` (no connection) — no advertisement from the lock was
+  heard during the wait (up to 120 s);
 - `⚠️ Проверка не удалась (BLE)` (verification failed) — the write was sent but the
   follow-up read failed;
 - `⚠️ Замок недоступен` (unavailable) — the entity is `unavailable`, the lock is skipped.
@@ -206,7 +207,7 @@ Requires the `ttlock_ble_passcode` component **v1.2.1+**: update the
 `custom_components/ttlock_ble_passcode/` folder and **restart Home Assistant**
 (new service — reloading scripts alone is not enough).
 
-If the lock does not answer over BLE (far from the proxy / not woken up),
+If the lock did not come on air during the wait (e.g. out of the proxy's range),
 the script shows a manual PIN entry form: enter the code from the TTLock app
 and the new name. The rename will complete without BLE if the code is already
 known to the `ttlock_ble` integration (it learns cloud codes during sync);
